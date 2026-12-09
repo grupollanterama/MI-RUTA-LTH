@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1E2761">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi Ruta LTH">
+<title>Mi Ruta LTH</title>
+<link rel="icon" href='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="%231E2761"/><text x="32" y="44" font-family="Arial" font-size="34" font-weight="900" fill="%23FFC847" text-anchor="middle">R</text></svg>'>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+:root{
+  --navy:#1E2761; --navy-dk:#15194A; --gold:#FFC847; --gold-dk:#F0B228;
+  --ice:#EAF2FD; --bg:#F7F8FB; --white:#FFFFFF; --dark:#1A1A2E;
+  --gray:#6B7280; --gray-l:#E5E7EB; --gray-xl:#F3F4F6;
+  --green:#10B981; --orange:#F59E0B; --red:#EF4444;
+  --shadow:0 2px 8px rgba(0,0,0,.08);
+  --shadow-lg:0 8px 24px rgba(0,0,0,.12);
+  --sat:env(safe-area-inset-top);
+  --sab:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--dark);overflow-x:hidden}
+body{padding-top:var(--sat);padding-bottom:var(--sab);min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input{font:inherit}
+.hidden{display:none !important}
+
+/* ================= LOGIN ================= */
+#login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,var(--navy) 0%,var(--navy-dk) 100%);color:#fff}
+#login .logo{width:84px;height:84px;background:var(--gold);border-radius:20px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:48px;color:var(--navy);box-shadow:var(--shadow-lg);margin-bottom:22px}
+#login h1{font-size:28px;margin:0 0 4px;font-weight:800;letter-spacing:-.5px}
+#login .sub{font-size:14px;opacity:.75;margin-bottom:38px;text-align:center}
+#login .card{background:rgba(255,255,255,.08);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:22px;width:100%;max-width:360px}
+#login label{display:block;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;opacity:.7;margin-bottom:6px}
+#login input{width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:16px;outline:none}
+#login input:focus{border-color:var(--gold);background:rgba(255,255,255,.15)}
+#login input::placeholder{color:rgba(255,255,255,.4)}
+#login .row{margin-bottom:14px}
+#login button{width:100%;padding:15px;border-radius:12px;background:var(--gold);color:var(--navy);font-weight:800;font-size:15px;letter-spacing:.3px;margin-top:6px;transition:transform .1s}
+#login button:active{transform:scale(.98)}
+#login .err{color:#FFB4B4;font-size:13px;margin-top:10px;text-align:center;min-height:18px}
+#login .foot{position:absolute;bottom:calc(var(--sab) + 16px);font-size:11px;opacity:.5}
+
+/* ================= TOP BAR ================= */
+.topbar{position:sticky;top:0;z-index:50;background:var(--navy);color:#fff;padding:calc(var(--sat) + 10px) 16px 10px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.topbar .back{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:20px}
+.topbar .title{flex:1;font-size:17px;font-weight:700}
+.topbar .vend{font-size:11px;opacity:.7;margin-top:1px}
+.topbar .logout{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:16px}
+.sync-chip{position:fixed;bottom:calc(var(--sab) + 12px);right:12px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:7px 12px;border-radius:999px;z-index:100;display:flex;align-items:center;gap:6px;opacity:0;transform:translateY(20px);transition:all .3s}
+.sync-chip.show{opacity:1;transform:translateY(0)}
+.sync-chip.err{background:#B91C1C}
+.sync-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.sync-chip.err .dot{background:#FCA5A5}
+
+/* ================= HOME ================= */
+#home{padding:0 16px 24px}
+.hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-dk) 100%);color:#fff;border-radius:0 0 24px 24px;padding:22px 20px 26px;margin:0 -16px 20px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-30px;right:-20px;width:180px;height:180px;background:var(--gold);opacity:.08;border-radius:50%}
+.hero h2{margin:0 0 4px;font-size:14px;font-weight:500;opacity:.8}
+.hero h1{margin:0 0 18px;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative}
+.stat{background:rgba(255,255,255,.1);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);padding:11px 12px;border-radius:12px}
+.stat .k{font-size:9.5px;opacity:.7;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;font-weight:600}
+.stat .v{font-size:19px;font-weight:800;line-height:1.1}
+.stat .sub{font-size:10px;opacity:.75;margin-top:2px}
+
+.menu{display:flex;flex-direction:column;gap:12px}
+.menu-btn{background:#fff;border-radius:18px;padding:20px;display:flex;align-items:center;gap:16px;text-align:left;box-shadow:var(--shadow);transition:transform .1s;width:100%;color:inherit}
+.menu-btn:active{transform:scale(.98)}
+.menu-btn .ico{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.menu-btn .ico.a{background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#92400E}
+.menu-btn .ico.b{background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E40AF}
+.menu-btn .ico.c{background:linear-gradient(135deg,#D1FAE5,#A7F3D0);color:#065F46}
+.menu-btn .t{font-size:17px;font-weight:700;margin-bottom:2px}
+.menu-btn .d{font-size:12.5px;color:var(--gray);line-height:1.35}
+.menu-btn .arrow{margin-left:auto;color:var(--gray);font-size:22px}
+
+/* ================= VIEWS ================= */
+.view{display:none;min-height:100vh;background:var(--bg)}
+.view.active{display:block}
+
+/* Tabs filter */
+.filt{display:flex;gap:6px;padding:12px 16px 4px;background:var(--bg);position:sticky;top:0;z-index:10;overflow-x:auto;scrollbar-width:none}
+.filt::-webkit-scrollbar{display:none}
+.chip{padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--gray-l);font-size:13px;font-weight:600;color:var(--gray);white-space:nowrap;flex-shrink:0}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* Mapa */
+#mapwrap{height:52vh;background:#ddd;position:relative}
+#map{width:100%;height:100%}
+.zonebar{background:#fff;padding:10px 16px;border-bottom:1px solid var(--gray-l);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+.zonebar .nav{font-weight:700;font-size:15px}
+.zonebar .count{margin-left:auto;background:var(--gray-xl);color:var(--gray);font-size:11px;padding:4px 9px;border-radius:999px;font-weight:700}
+
+.zone-list{padding:4px 12px 100px}
+.zone-card{background:#fff;border-radius:14px;margin-bottom:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.zone-head{padding:14px 16px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.zone-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.zone-head .nm{font-weight:700;font-size:15px;flex:1}
+.zone-head .meta{font-size:11px;color:var(--gray)}
+.zone-head .caret{color:var(--gray);transition:transform .2s}
+.zone-head.open .caret{transform:rotate(180deg)}
+.zone-body{display:none;border-top:1px solid var(--gray-xl);padding:6px 0}
+.zone-body.open{display:block}
+
+.cli{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--gray-xl)}
+.cli:last-child{border-bottom:0}
+.cli .ava{width:38px;height:38px;border-radius:10px;background:var(--gray-xl);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--gray);font-size:14px;flex-shrink:0}
+.cli .ava.g{background:#D1FAE5;color:#065F46}
+.cli .ava.y{background:#FEF3C7;color:#92400E}
+.cli .ava.r{background:#FEE2E2;color:#991B1B}
+.cli .inf{flex:1;min-width:0}
+.cli .nm{font-weight:600;font-size:14px;color:var(--dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cli .sub{font-size:11px;color:var(--gray);margin-top:2px}
+.cli .right{text-align:right;flex-shrink:0}
+.cli .right .amt{font-size:13px;font-weight:700;color:var(--dark)}
+.cli .right .pct{font-size:10px;color:var(--gray);margin-top:2px}
+
+/* Hoy */
+.hoy-head{background:linear-gradient(135deg,var(--navy),var(--navy-dk));color:#fff;padding:18px 20px 22px;border-radius:0 0 20px 20px;margin-bottom:16px}
+.hoy-head .day{font-size:12px;opacity:.8;letter-spacing:2px;text-transform:uppercase;font-weight:600}
+.hoy-head .date{font-size:26px;font-weight:800;margin:4px 0 12px}
+.hoy-head .pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);padding:8px 14px;border-radius:999px;font-size:13px}
+.hoy-head .pill b{color:var(--gold)}
+.hoy-list{padding:0 12px 100px}
+.hoy-card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05);position:relative}
+.hoy-card .top{display:flex;align-items:start;gap:10px;margin-bottom:10px}
+.hoy-card .num{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+.hoy-card .tit{flex:1}
+.hoy-card .tit .nm{font-weight:700;font-size:14px;line-height:1.3}
+.hoy-card .tit .sub{font-size:11px;color:var(--gray);margin-top:2px}
+.hoy-card .act{display:flex;gap:4px}
+.hoy-card .act a{width:32px;height:32px;border-radius:8px;background:var(--gray-xl);display:flex;align-items:center;justify-content:center;font-size:15px;text-decoration:none;color:var(--navy)}
+.lines-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.line-pill{text-align:center;padding:6px 2px;background:var(--gray-xl);border-radius:8px}
+.line-pill .lab{font-size:9px;color:var(--gray);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
+.line-pill .v{font-size:11px;font-weight:700;margin-top:2px}
+.line-pill.g{background:#D1FAE5}.line-pill.g .v{color:#065F46}
+.line-pill.y{background:#FEF3C7}.line-pill.y .v{color:#92400E}
+.line-pill.r{background:#FEE2E2}.line-pill.r .v{color:#991B1B}
+
+/* Mensual */
+.cal{background:#fff;margin:12px;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.cal-dow{text-align:center;font-size:10px;color:var(--gray);font-weight:600;padding:4px}
+.cal-day{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:var(--gray-xl);color:var(--dark);position:relative}
+.cal-day.g{background:#10B981;color:#fff}
+.cal-day.y{background:#FDE68A;color:#78350F}
+.cal-day.t{outline:2px solid var(--navy);outline-offset:-2px}
+.cal-day.ot{opacity:.25}
+.mensual-stats{padding:0 12px}
+.mensual-stats .stat2{background:#fff;padding:14px;border-radius:12px;margin-bottom:8px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.mensual-stats .stat2 .ic{width:42px;height:42px;border-radius:10px;background:var(--gray-xl);display:flex;align-items:center;justify-content:center;font-size:20px}
+.mensual-stats .stat2 .lab{font-size:11px;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.mensual-stats .stat2 .val{font-size:18px;font-weight:800;color:var(--dark);margin-top:2px}
+.sect-hdr{padding:18px 16px 8px;font-size:11px;color:var(--gray);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+
+/* Empty / loading */
+.empty{text-align:center;padding:60px 20px;color:var(--gray)}
+.empty .e-ico{font-size:48px;opacity:.5;margin-bottom:12px}
+.empty .e-tt{font-size:15px;font-weight:600;color:var(--dark);margin-bottom:4px}
+.empty .e-sb{font-size:13px}
+.spin{width:36px;height:36px;border:3px solid var(--gray-l);border-top-color:var(--navy);border-radius:50%;animation:sp 1s linear infinite;margin:40px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Leaflet overrides */
+.leaflet-div-icon{background:transparent;border:0}
+.map-pin{background:var(--gold);border:2px solid var(--navy);color:var(--navy);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.map-pin.g{background:#10B981;color:#fff;border-color:#065F46}
+.map-pin.r{background:#EF4444;color:#fff;border-color:#991B1B}
+
+/* Safe tap area */
+.menu-btn,.chip,.cli,.hoy-card,.zone-head{min-height:44px}
+</style>
+</head>
+<body>
+
+<!-- =============== LOGIN =============== -->
+<div id="login">
+  <div class="logo">R</div>
+  <h1>Mi Ruta LTH</h1>
+  <div class="sub">Tu cartera, tu día, tu territorio</div>
+  <div class="card">
+    <div class="row">
+      <label>Vendedor</label>
+      <input id="in-vend" type="text" placeholder="Ej. Enrique R." autocomplete="username">
+    </div>
+    <div class="row">
+      <label>Contraseña</label>
+      <input id="in-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button id="btn-login">Entrar</button>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="foot">Grupo Llanterama · v0.1</div>
+</div>
+
+<!-- =============== HOME =============== -->
+<div id="home" class="view">
+  <div class="hero">
+    <h2>Hola <span id="h-name"></span></h2>
+    <h1 id="h-month"></h1>
+    <div class="stats">
+      <div class="stat"><div class="k">Clientes</div><div class="v" id="s-cli">—</div><div class="sub">cartera</div></div>
+      <div class="stat"><div class="k">Visité</div><div class="v" id="s-vis">—</div><div class="sub">este mes</div></div>
+      <div class="stat"><div class="k">LTH</div><div class="v" id="s-lth">—</div><div class="sub">cumplimiento</div></div>
+    </div>
+  </div>
+  <div class="menu">
+    <button class="menu-btn" data-go="ruta">
+      <div class="ico a">🗺️</div>
+      <div><div class="t">Mi Ruta</div><div class="d">Mapa, zonas y toda tu cartera</div></div>
+      <div class="arrow">›</div>
+    </button>
+    <button class="menu-btn" data-go="hoy">
+      <div class="ico b">📅</div>
+      <div><div class="t">Mi Ruta de Hoy</div><div class="d">Clientes del día con objetivos vs real</div></div>
+      <div class="arrow">›</div>
+    </button>
+    <button class="menu-btn" data-go="mes">
+      <div class="ico c">📊</div>
+      <div><div class="t">Mi Ruta Mensual</div><div class="d">Calendario, facturación y pendientes</div></div>
+      <div class="arrow">›</div>
+    </button>
+  </div>
+</div>
+
+<!-- =============== RUTA =============== -->
+<div id="ruta" class="view">
+  <div class="topbar">
+    <button class="back" data-back>‹</button>
+    <div><div class="title">Mi Ruta</div><div class="vend" id="rv">—</div></div>
+    <button class="logout hidden">⋯</button>
+  </div>
+  <div class="filt">
+    <button class="chip on" data-rfilt="all">Todos</button>
+    <button class="chip" data-rfilt="obj">Con objetivo</button>
+    <button class="chip" data-rfilt="noobj">Sin objetivo</button>
+    <button class="chip" data-rfilt="act">Activos este mes</button>
+    <button class="chip" data-rfilt="sv">Sin venta</button>
+  </div>
+  <div id="mapwrap"><div id="map"></div></div>
+  <div class="zone-list" id="zlist"></div>
+</div>
+
+<!-- =============== HOY =============== -->
+<div id="hoy" class="view">
+  <div class="topbar">
+    <button class="back" data-back>‹</button>
+    <div><div class="title">Mi Ruta de Hoy</div><div class="vend" id="hv">—</div></div>
+    <button class="logout hidden">⋯</button>
+  </div>
+  <div class="hoy-head">
+    <div class="day" id="hdow">—</div>
+    <div class="date" id="hdate">—</div>
+    <div class="pill"><b id="hcount">0</b> clientes en ruta hoy</div>
+  </div>
+  <div class="hoy-list" id="hlist"></div>
+</div>
+
+<!-- =============== MENSUAL =============== -->
+<div id="mes" class="view">
+  <div class="topbar">
+    <button class="back" data-back>‹</button>
+    <div><div class="title">Mi Ruta Mensual</div><div class="vend" id="mv">—</div></div>
+    <button class="logout hidden">⋯</button>
+  </div>
+  <div class="cal" id="cal"></div>
+  <div class="mensual-stats" id="mstats"></div>
+  <div class="sect-hdr">Clientes que ya te compraron</div>
+  <div id="m-active" class="zone-list" style="padding-top:0"></div>
+  <div class="sect-hdr">Clientes que te faltan por facturar</div>
+  <div id="m-pending" class="zone-list" style="padding-top:0"></div>
+</div>
+
+<div class="sync-chip" id="sync"><span class="dot"></span><span id="synctxt">Sincronizando…</span></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+/* ====================================================================
+   MI RUTA LTH · v0.1
+   Backend compartido con RDV Tulancingo. Lee de la hoja llanterama del
+   Sheet maestro vía el mismo Apps Script. Cache local IndexedDB para
+   que la app siga funcionando sin señal o si el Script falla.
+==================================================================== */
+
+const SAVE_URL='https://script.google.com/a/macros/grupollanterama.com/s/AKfycbw790UCZ5ZmEK_SH1TygxSIXKSqiPi91AMDmJKphPUUrga-qLQ8Bp2i4AYb3jWLYgBt/exec';
+
+const VENDOR_PASS={
+  'Enrique R.':'rquique2026','Carlos C.':'carlitos2026','Ruben L.':'rleon2026','Miguel L':'lozadam2026',
+  'Celene S.':'celesoto2026','Oscar F.':'floresosc2026','Colosio-Mayoreo':'pcecil2026','Jose L.':'josel2026'
+};
+
+const ZONE_COLORS={
+  'PACHUCA':'#3B82F6','TULA':'#10B981','ACTOPAN':'#F59E0B','TIZAYUCA':'#8B5CF6',
+  'TULANCINGO':'#EF4444','SAHAGUN':'#06B6D4','POZA RICA':'#F97316','TUXPAN':'#EC4899',
+  'VILLA DE TEZONTEPEC':'#84CC16','MOLANGO':'#14B8A6','SIN IDENTIFICAR':'#9CA3AF'
+};
+function zColor(z){return ZONE_COLORS[(z||'').toUpperCase().trim()]||'#6B7280'}
+
+const MES_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DOW_ES=['DOMINGO','LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];
+const DOW_COL={LUNES:'LUNES',MARTES:'MARTES',MIERCOLES:'MIERCOLES',JUEVES:'JUEVES',VIERNES:'VIERNES',SABADO:'SABADO'};
+
+/* =========== STATE =========== */
+const STATE={
+  vendor:null,
+  rows:[],H:[],
+  byClient:{},    // cod -> aggregated current-month record
+  filter:'all',
+  map:null,markers:null,
+  currentView:'home'
+};
+
+/* =========== UTILS =========== */
+const $=(s,r)=>document.querySelector(s,r);
+const $$=(s,r)=>document.querySelectorAll(s,r);
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function num(x){if(x==null)return 0;const s=String(x).replace(/[^0-9.\-]/g,'');const n=parseFloat(s);return isNaN(n)?0:n}
+function pesos(n){return '$'+Math.round(n).toLocaleString('es-MX')}
+function keyName(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function passKey(s){return String(s||'').toLowerCase().replace(/\s+/g,'')}
+
+function parseLatLon(v){
+  // Coordinates stored as "201,011,118" meaning 20.1011118 (decimals missing).
+  if(v==null||v==='')return null;
+  let s=String(v).replace(/,/g,'').replace(/[^0-9.\-]/g,'');
+  if(!s||s==='-')return null;
+  let n=parseFloat(s);
+  if(isNaN(n))return null;
+  // Normalize magnitude
+  while(Math.abs(n)>=1000)n=n/10;
+  return n;
+}
+
+function showSync(msg,isErr){
+  const c=$('#sync');const t=$('#synctxt');t.textContent=msg;
+  c.classList.toggle('err',!!isErr);c.classList.add('show');
+  clearTimeout(showSync._t);showSync._t=setTimeout(()=>c.classList.remove('show'),3500);
+}
+
+/* =========== CSV PARSE =========== */
+function parseCSV(str){
+  const rows=[];let row=[],field='',inQ=false;
+  for(let i=0;i<str.length;i++){
+    const c=str[i];
+    if(inQ){if(c=='"'){if(str[i+1]=='"'){field+='"';i++}else inQ=false}else field+=c;}
+    else{if(c=='"')inQ=true;else if(c==','){row.push(field);field=''}
+    else if(c=='\n'){row.push(field);rows.push(row);row=[];field=''}
+    else if(c!='\r')field+=c;}
+  }
+  if(field||row.length){row.push(field);rows.push(row)}
+  return rows;
+}
+
+function getCell(row,header,H){
+  const i=H.indexOf(header);
+  if(i<0||i>=row.length)return '';
+  return row[i];
+}
+
+/* =========== INDEXEDDB CACHE =========== */
+const DBN='miruta_v1';let IDB=null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open(DBN,1);
+    r.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');};
+    r.onsuccess=e=>{IDB=e.target.result;res(IDB)};
+    r.onerror=e=>rej(e);
+  });
+}
+function cacheGet(k){
+  return new Promise((res)=>{
+    try{const tx=IDB.transaction('kv','readonly');const r=tx.objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null)}
+  });
+}
+function cacheSet(k,v){
+  return new Promise((res)=>{
+    try{const tx=IDB.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false);}catch(e){res(false)}
+  });
+}
+
+/* =========== BACKEND =========== */
+async function fetchFromGAS(){
+  const body=JSON.stringify({action:'getdata'});
+  const r=await fetch(SAVE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'Error');
+  return j;
+}
+
+async function loadData(forceNet){
+  // Try cache first (fast), then fetch fresh in background.
+  let cached=null;
+  try{cached=await cacheGet('rdv')}catch(e){}
+  if(cached&&!forceNet){
+    processData(cached.csv);
+    showSync('Cargado desde caché');
+  }
+  // Fresh fetch
+  try{
+    showSync('Sincronizando…');
+    const j=await fetchFromGAS();
+    await cacheSet('rdv',{csv:j.csv,ts:Date.now()});
+    processData(j.csv);
+    showSync('Datos actualizados');
+    return true;
+  }catch(e){
+    console.error(e);
+    if(!cached)showSync('Sin conexión y sin caché',true);
+    else showSync('Sin sincronizar, usando caché',true);
+    return false;
+  }
+}
+
+function processData(csv){
+  const rows=parseCSV(csv);
+  STATE.H=rows[0]||[];
+  STATE.rows=rows.slice(1).filter(r=>r.length>1);
+  buildVendorView();
+}
+
+/* =========== VENDOR VIEW =========== */
+function buildVendorView(){
+  const V=STATE.vendor;if(!V)return;
+  const H=STATE.H;
+  // Keep current month only (most recent year+month present)
+  const months=new Set();
+  STATE.rows.forEach(r=>{const a=getCell(r,'AÑO',H)||getCell(r,'ANIO',H);const m=getCell(r,'MES',H);if(a&&m)months.add(a+'||'+m)});
+  const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  const sorted=[...months].sort((a,b)=>{const [ay,am]=a.split('||'),[by,bm]=b.split('||');return (+ay)*100+MESES.indexOf(am.toUpperCase())-((+by)*100+MESES.indexOf(bm.toUpperCase()))});
+  const latest=sorted.pop();
+  const [LY,LM]=latest?latest.split('||'):['',''];
+
+  // Collect this vendor's client records (last month only)
+  const mine=STATE.rows.filter(r=>{
+    const v=(getCell(r,'VENDEDOR',H)||'').trim();
+    const a=getCell(r,'AÑO',H)||getCell(r,'ANIO',H);const m=getCell(r,'MES',H);
+    return v===V && String(a)===String(LY) && String(m).toUpperCase()===String(LM).toUpperCase();
+  });
+
+  const byClient={};
+  mine.forEach(r=>{
+    const cod=String(getCell(r,'COD CLIENTE',H)||'').trim();
+    if(!cod)return;
+    byClient[cod]={
+      cod,cli:getCell(r,'CLIENTE',H)||getCell(r,'NOMBRE DE NEGOCIO',H)||'(sin nombre)',
+      zona:(getCell(r,'ZONA',H)||'').trim()||'SIN IDENTIFICAR',
+      giro:(getCell(r,'GIRO',H)||'').trim(),
+      tel:(getCell(r,'NUMERO CELULAR',H)||'').trim(),
+      dir:(getCell(r,'DIRECCION',H)||'').trim(),
+      lat:parseLatLon(getCell(r,'LATITUD',H)),
+      lon:parseLatLon(getCell(r,'LONGITUD',H)),
+      dias:{LUNES:!!getCell(r,'LUNES',H).trim(),MARTES:!!getCell(r,'MARTES',H).trim(),MIERCOLES:!!getCell(r,'MIERCOLES',H).trim(),JUEVES:!!getCell(r,'JUEVES',H).trim(),VIERNES:!!getCell(r,'VIERNES',H).trim(),SABADO:!!getCell(r,'SABADO',H).trim(),ESPORADICO:!!getCell(r,'ESPORADICO',H).trim()},
+      oT:num(getCell(r,'OBJ TOTAL',H)),rT:num(getCell(r,'REAL TOTAL',H)),
+      oF:num(getCell(r,'OBJ FILTRO',H)),rF:num(getCell(r,'REAL FILTRO',H)),
+      oL:num(getCell(r,'OBJ LUB',H)),rL:num(getCell(r,'REAL LUB',H)),
+      oM:num(getCell(r,'OBJ MOTO',H)),rM:num(getCell(r,'REAL MOTO',H)),
+      oLL:num(getCell(r,'OBJ LLANTAS',H)),rLL:num(getCell(r,'REAL LLANTAS',H)),
+      rFact:num(getCell(r,'REAL FACT',H))
+    };
+  });
+  STATE.byClient=byClient;
+  STATE.month={y:LY,m:LM};
+  renderHomeHero();
+  // Pre-render current view
+  if(STATE.currentView==='ruta')renderRuta();
+  else if(STATE.currentView==='hoy')renderHoy();
+  else if(STATE.currentView==='mes')renderMes();
+}
+
+/* =========== HOME HERO =========== */
+function renderHomeHero(){
+  $('#h-name').textContent=STATE.vendor||'';
+  const {y,m}=STATE.month||{};
+  $('#h-month').textContent=(m?m.charAt(0)+m.slice(1).toLowerCase():'')+(y?' '+y:'');
+  const cs=Object.values(STATE.byClient);
+  const nCli=cs.length;const nAct=cs.filter(c=>c.rFact>0||c.rT>0).length;
+  const oT=cs.reduce((s,c)=>s+c.oT,0),rT=cs.reduce((s,c)=>s+c.rT,0);
+  const pct=oT>0?Math.round(rT/oT*100):0;
+  $('#s-cli').textContent=nCli;
+  $('#s-vis').textContent=nAct;
+  $('#s-lth').textContent=pct+'%';
+}
+
+/* =========== RUTA (mapa + zonas) =========== */
+function filteredClients(){
+  const f=STATE.filter;const cs=Object.values(STATE.byClient);
+  if(f==='obj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)>0);
+  if(f==='noobj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)===0);
+  if(f==='act')return cs.filter(c=>c.rFact>0);
+  if(f==='sv')return cs.filter(c=>c.rFact===0);
+  return cs;
+}
+
+function renderRuta(){
+  $('#rv').textContent=STATE.vendor;
+  renderMap();
+  renderZones();
+}
+
+function renderMap(){
+  const cs=filteredClients().filter(c=>c.lat&&c.lon&&Math.abs(c.lat)<40&&Math.abs(c.lon)<120);
+  if(!STATE.map){
+    STATE.map=L.map('map',{zoomControl:true,attributionControl:false}).setView([20.12,-98.73],9);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(STATE.map);
+    STATE.markers=L.markerClusterGroup({maxClusterRadius:50,showCoverageOnHover:false,spiderfyOnMaxZoom:true});
+    STATE.map.addLayer(STATE.markers);
+    setTimeout(()=>STATE.map.invalidateSize(),250);
+  }
+  STATE.markers.clearLayers();
+  const bounds=[];
+  cs.forEach(c=>{
+    const cls=c.rFact>0?'g':(c.rFact===0&&c.oT>0?'r':'');
+    const ico=L.divIcon({html:`<div class="map-pin ${cls}">•</div>`,iconSize:[24,24]});
+    const m=L.marker([c.lat,c.lon],{icon:ico});
+    const pctT=c.oT>0?Math.round(c.rT/c.oT*100):0;
+    m.bindPopup(`<b>${esc(c.cli)}</b><br><small>${esc(c.zona)} · ${esc(c.giro||'—')}</small><br>Factura: <b>${pesos(c.rFact)}</b><br>Acum: ${c.rT}/${c.oT} (${pctT}%)`);
+    STATE.markers.addLayer(m);
+    bounds.push([c.lat,c.lon]);
+  });
+  if(bounds.length){try{STATE.map.fitBounds(bounds,{padding:[30,30],maxZoom:12})}catch(e){}}
+  setTimeout(()=>STATE.map.invalidateSize(),100);
+}
+
+function renderZones(){
+  const cs=filteredClients();
+  const byZ={};
+  cs.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
+  const zones=Object.keys(byZ).sort((a,b)=>byZ[b].reduce((s,c)=>s+c.rFact,0)-byZ[a].reduce((s,c)=>s+c.rFact,0));
+  let html='';
+  zones.forEach(z=>{
+    const cl=byZ[z];const tot=cl.reduce((s,c)=>s+c.rFact,0);
+    const act=cl.filter(c=>c.rFact>0).length;
+    html+=`<div class="zone-card"><div class="zone-head" data-z="${esc(z)}">
+      <div class="zone-dot" style="background:${zColor(z)}"></div>
+      <div class="nm">${esc(z)}<div class="meta">${act}/${cl.length} activos · ${pesos(tot)}</div></div>
+      <div class="caret">▾</div>
+    </div><div class="zone-body" id="zb-${esc(z).replace(/\W/g,'')}">`;
+    cl.sort((a,b)=>b.rFact-a.rFact).forEach(c=>{
+      const avCls=c.rFact>0?'g':(c.oT>0?'r':'y');
+      const ini=(c.cli||'?').trim().charAt(0).toUpperCase();
+      const pctT=c.oT>0?Math.round(c.rT/c.oT*100):0;
+      html+=`<div class="cli"><div class="ava ${avCls}">${esc(ini)}</div>
+        <div class="inf"><div class="nm">${esc(c.cli)}</div><div class="sub">${esc(c.giro||'—')} · ${esc(c.cod)}</div></div>
+        <div class="right"><div class="amt">${pesos(c.rFact)}</div><div class="pct">Acum ${pctT}%</div></div></div>`;
+    });
+    html+='</div></div>';
+  });
+  $('#zlist').innerHTML=html||'<div class="empty"><div class="e-ico">🗺️</div><div class="e-tt">Sin clientes</div><div class="e-sb">No hay clientes con este filtro.</div></div>';
+  $$('#zlist .zone-head').forEach(el=>el.addEventListener('click',()=>{
+    el.classList.toggle('open');
+    el.nextElementSibling.classList.toggle('open');
+  }));
+}
+
+/* =========== HOY =========== */
+function renderHoy(){
+  $('#hv').textContent=STATE.vendor;
+  const today=new Date();
+  const dowKey=DOW_ES[today.getDay()];
+  $('#hdow').textContent=dowKey;
+  $('#hdate').textContent=today.getDate()+' de '+MES_ES[today.getMonth()].toLowerCase();
+  const cs=Object.values(STATE.byClient).filter(c=>{
+    if(dowKey==='DOMINGO')return false;
+    return c.dias[dowKey]||c.dias.ESPORADICO;
+  });
+  cs.sort((a,b)=>(b.oT+b.oF+b.oL+b.oM+b.oLL)-(a.oT+a.oF+a.oL+a.oM+a.oLL));
+  $('#hcount').textContent=cs.length;
+  if(!cs.length){$('#hlist').innerHTML='<div class="empty"><div class="e-ico">🏖️</div><div class="e-tt">Día libre</div><div class="e-sb">No tienes clientes programados hoy.</div></div>';return}
+  let html='';
+  cs.forEach((c,i)=>{
+    const tel=c.tel?c.tel.replace(/[^0-9]/g,''):'';
+    const waze=(c.lat&&c.lon)?`https://waze.com/ul?ll=${c.lat},${c.lon}&navigate=yes`:'#';
+    const telH=tel?`<a href="tel:${tel}" title="Llamar">📞</a><a href="https://wa.me/52${tel}" title="WhatsApp">💬</a>`:'';
+    const mapH=(c.lat&&c.lon)?`<a href="${waze}" target="_blank" title="Waze">🧭</a>`:'';
+    function pill(lab,o,r){
+      if(o===0&&r===0)return `<div class="line-pill"><div class="lab">${lab}</div><div class="v">—</div></div>`;
+      const cls=o>0?(r>=o?'g':(r>=o*.7?'y':'r')):'';
+      return `<div class="line-pill ${cls}"><div class="lab">${lab}</div><div class="v">${r}/${o}</div></div>`;
+    }
+    html+=`<div class="hoy-card"><div class="top">
+      <div class="num">${i+1}</div>
+      <div class="tit"><div class="nm">${esc(c.cli)}</div><div class="sub">${esc(c.zona)} · ${esc(c.giro||'—')} · ${esc(c.cod)}</div></div>
+      <div class="act">${telH}${mapH}</div></div>
+      <div class="lines-grid">
+        ${pill('Acum',c.oT,c.rT)}${pill('Moto',c.oM,c.rM)}${pill('Lub',c.oL,c.rL)}${pill('Filtro',c.oF,c.rF)}${pill('Llanta',c.oLL,c.rLL)}
+      </div></div>`;
+  });
+  $('#hlist').innerHTML=html;
+}
+
+/* =========== MENSUAL =========== */
+function renderMes(){
+  $('#mv').textContent=STATE.vendor;
+  const today=new Date();
+  const Y=today.getFullYear(),M=today.getMonth();
+  const first=new Date(Y,M,1).getDay();
+  const dim=new Date(Y,M+1,0).getDate();
+  // Mark days: green = has invoice (we don't have per-day sales here; use heuristic: client count with rFact>0 split uniformly? We'll leave as outline for now)
+  // For first version, just show calendar, highlight today and weekdays as possible.
+  let html=`<div style="font-size:15px;font-weight:700;margin-bottom:4px">${MES_ES[M]} ${Y}</div>`;
+  html+='<div class="cal-grid">';
+  ['D','L','M','M','J','V','S'].forEach(d=>html+=`<div class="cal-dow">${d}</div>`);
+  for(let i=0;i<first;i++)html+='<div class="cal-day ot"></div>';
+  for(let d=1;d<=dim;d++){
+    const dt=new Date(Y,M,d);const dow=dt.getDay();
+    const cls=['cal-day'];
+    if(d===today.getDate())cls.push('t');
+    if(dow===0)cls.push('ot');  // domingo
+    else if(dt<=today)cls.push('y');  // dias habiles ya pasados = amarillo (visita esperada)
+    html+=`<div class="${cls.join(' ')}">${d}</div>`;
+  }
+  html+='</div>';
+  $('#cal').innerHTML=html;
+  // Stats
+  const cs=Object.values(STATE.byClient);
+  const nCli=cs.length;const nAct=cs.filter(c=>c.rFact>0).length;const fact=cs.reduce((s,c)=>s+c.rFact,0);
+  const oT=cs.reduce((s,c)=>s+c.oT,0),rT=cs.reduce((s,c)=>s+c.rT,0);
+  $('#mstats').innerHTML=`
+    <div class="stat2"><div class="ic">💰</div><div><div class="lab">Facturación del mes</div><div class="val">${pesos(fact)}</div></div></div>
+    <div class="stat2"><div class="ic">👥</div><div><div class="lab">Clientes activos</div><div class="val">${nAct} de ${nCli}</div></div></div>
+    <div class="stat2"><div class="ic">🔋</div><div><div class="lab">Acumuladores LTH</div><div class="val">${rT} / ${oT} (${oT?Math.round(rT/oT*100):0}%)</div></div></div>`;
+  // Active vs pending (with objective)
+  const act=cs.filter(c=>c.rFact>0).sort((a,b)=>b.rFact-a.rFact);
+  const pend=cs.filter(c=>c.rFact===0&&(c.oT+c.oF+c.oL+c.oM+c.oLL)>0);
+  function listHtml(arr,showAmt){
+    if(!arr.length)return '<div class="empty"><div class="e-sb">—</div></div>';
+    return arr.map(c=>{
+      const avCls=showAmt?'g':'r';
+      const ini=(c.cli||'?').trim().charAt(0).toUpperCase();
+      const right=showAmt?pesos(c.rFact):`Obj ${c.oT+c.oF+c.oL+c.oM+c.oLL} u.`;
+      return `<div class="zone-card" style="margin-bottom:6px"><div class="cli">
+        <div class="ava ${avCls}">${esc(ini)}</div>
+        <div class="inf"><div class="nm">${esc(c.cli)}</div><div class="sub">${esc(c.zona)} · ${esc(c.cod)}</div></div>
+        <div class="right"><div class="amt">${right}</div></div></div></div>`;
+    }).join('');
+  }
+  $('#m-active').innerHTML=listHtml(act,true);
+  $('#m-pending').innerHTML=listHtml(pend,false);
+}
+
+/* =========== NAV =========== */
+function go(view){
+  STATE.currentView=view;
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  if(view==='home'){$('#home').classList.add('active');renderHomeHero();}
+  else{$('#'+view).classList.add('active');
+    if(view==='ruta')renderRuta();
+    if(view==='hoy')renderHoy();
+    if(view==='mes')renderMes();
+  }
+  window.scrollTo(0,0);
+}
+
+/* =========== LOGIN =========== */
+function tryLogin(){
+  const v=$('#in-vend').value.trim();
+  const p=passKey($('#in-pass').value);
+  const err=$('#err');
+  if(!v||!p){err.textContent='Captura usuario y contraseña';return}
+  const match=Object.keys(VENDOR_PASS).find(k=>keyName(k)===keyName(v));
+  if(!match){err.textContent='Vendedor no reconocido';return}
+  if(passKey(VENDOR_PASS[match])!==p){err.textContent='Contraseña incorrecta';return}
+  STATE.vendor=match;
+  localStorage.setItem('mr_vendor',match);
+  localStorage.setItem('mr_passok','1');
+  err.textContent='';
+  $('#login').classList.add('hidden');
+  $('#home').classList.add('active');
+  loadData();
+}
+function logout(){
+  localStorage.removeItem('mr_vendor');localStorage.removeItem('mr_passok');
+  STATE.vendor=null;STATE.byClient={};
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  $('#login').classList.remove('hidden');
+}
+
+/* =========== BOOT =========== */
+document.addEventListener('DOMContentLoaded',async()=>{
+  try{await openDB()}catch(e){}
+  $('#btn-login').addEventListener('click',tryLogin);
+  $('#in-pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin()});
+  $$('.menu-btn').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+  $$('[data-back]').forEach(b=>b.addEventListener('click',()=>go('home')));
+  $$('[data-rfilt]').forEach(c=>c.addEventListener('click',()=>{
+    STATE.filter=c.dataset.rfilt;
+    $$('[data-rfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');
+    renderMap();renderZones();
+  }));
+  // Resume session
+  const sv=localStorage.getItem('mr_vendor');
+  if(sv&&localStorage.getItem('mr_passok')){
+    STATE.vendor=sv;
+    $('#login').classList.add('hidden');
+    $('#home').classList.add('active');
+    await loadData();
+  }
+});
+</script>
+</body>
+</html>
