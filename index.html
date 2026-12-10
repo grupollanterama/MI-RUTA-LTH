@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mi Ruta LTH">
 <title>Mi Ruta LTH</title>
-<link rel="icon" href='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="%231E2761"/><text x="32" y="46" font-family="Arial" font-size="36" font-weight="900" fill="%23FFC847" text-anchor="middle">R</text></svg>'>
+<link rel="icon" href='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="%231E2761"/><circle cx="32" cy="26" r="16" fill="%23FFC847"/><polygon points="22,38 42,38 32,52" fill="%23FFC847"/><text x="32" y="32" font-family="Arial" font-size="15" font-weight="900" fill="%2315194A" text-anchor="middle">LTH</text></svg>'>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -33,7 +33,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{font-size:17px;}
-body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);overflow-x:hidden;line-height:1.5;padding-top:var(--sat);padding-bottom:var(--sab);min-height:100vh;font-size:var(--fs-md)}
+html{overscroll-behavior:none}
+body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);overflow-x:hidden;line-height:1.5;padding-top:var(--sat);padding-bottom:var(--sab);min-height:100vh;font-size:var(--fs-md);overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 input,select,textarea{font:inherit}
 .hidden{display:none !important}
@@ -45,14 +46,14 @@ input,select,textarea{font:inherit}
 #login .sub{font-size:var(--fs-md);opacity:.8;margin-bottom:34px;text-align:center}
 #login .card{background:rgba(255,255,255,.1);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:24px;width:100%;max-width:400px}
 #login label{display:block;font-size:var(--fs-sm);font-weight:700;margin-bottom:8px;opacity:.9}
-#login input,#login select{width:100%;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-size:18px;outline:none;-webkit-appearance:none;appearance:none}
+#login input:not([type=checkbox]),#login select{width:100%;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-size:18px;outline:none;-webkit-appearance:none;appearance:none}
 #login select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23FFC847' stroke-width='3'><polyline points='6 9 12 15 18 9'/></svg>");background-repeat:no-repeat;background-position:right 16px center;padding-right:44px}
 #login select option{background:#15194A;color:#fff}
 #login input:focus,#login select:focus{border-color:var(--gold);background:rgba(255,255,255,.18)}
 #login input::placeholder{color:rgba(255,255,255,.4)}
 #login .row{margin-bottom:16px}
-#login .chk{display:flex;align-items:center;gap:10px;font-size:var(--fs-sm);cursor:pointer;margin:6px 0 4px;font-weight:600}
-#login .chk input{width:22px;height:22px;padding:0;margin:0;accent-color:var(--gold)}
+#login .chk{display:flex;align-items:center;gap:12px;font-size:var(--fs-sm);cursor:pointer;margin:10px 0 4px;font-weight:600;padding:8px 2px;user-select:none;-webkit-user-select:none}
+#login .chk input[type=checkbox]{width:24px;height:24px;padding:0;margin:0;accent-color:var(--gold);cursor:pointer;flex-shrink:0;-webkit-appearance:checkbox;appearance:checkbox}
 #login button{width:100%;padding:18px;border-radius:14px;background:var(--gold);color:var(--navy);font-weight:800;font-size:19px;margin-top:10px;min-height:60px}
 #login button:active{transform:scale(.98)}
 #login .err{color:#FFC1C1;font-size:var(--fs-sm);margin-top:12px;text-align:center;min-height:20px;font-weight:600}
@@ -440,6 +441,7 @@ function parseLatLon(v){if(v==null||v==='')return null;let s=String(v).replace(/
 function parseDetFecha(s){if(!s)return 0;const m=String(s).match(/(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);if(!m)return 0;const d=+m[1],mo=MESES_ES_SHORT[m[2].toLowerCase()]||0;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
 function showSync(msg,isErr){const c=$('#sync');const t=$('#synctxt');t.textContent=msg;c.classList.toggle('err',!!isErr);c.classList.add('show');clearTimeout(showSync._t);showSync._t=setTimeout(()=>c.classList.remove('show'),3500);}
 function daysSince(ms){if(!ms)return null;return Math.floor((Date.now()-ms)/(1000*3600*24))}
+function normCode(c){if(c==null)return '';let s=String(c).trim();if(!s)return '';if(/^\d+$/.test(s))return String(parseInt(s,10));return s.toUpperCase();}
 
 function parseCSV(str){const rows=[];let row=[],field='',inQ=false;for(let i=0;i<str.length;i++){const c=str[i];if(inQ){if(c=='"'){if(str[i+1]=='"'){field+='"';i++}else inQ=false}else field+=c;}else{if(c=='"')inQ=true;else if(c==','){row.push(field);field=''}else if(c=='\n'){row.push(field);rows.push(row);row=[];field=''}else if(c!='\r')field+=c;}}if(field||row.length){row.push(field);rows.push(row)}return rows;}
 function getCell(row,header,H){const i=H.indexOf(header);if(i<0||i>=row.length)return '';return row[i]}
@@ -595,14 +597,14 @@ async function renderMes(){
   $('#mv').textContent=STATE.vendor;
   const today=new Date();const Y=today.getFullYear(),M=today.getMonth();
   const first=new Date(Y,M,1).getDay();const dim=new Date(Y,M+1,0).getDate();
-  let byDay={};
+  let byDay={};let detErr=false;
   if(!STATE.detalle){
     $('#cal').innerHTML=`<h3>${MES_ES[M]} ${Y}</h3><div class="csub">Cargando facturación diaria…</div><div class="spin"></div>`;
-    try{await getDetalleAll()}catch(e){}
+    try{await getDetalleAll()}catch(e){detErr=true}
   }
   if(STATE.detalle){
-    const myCodes=new Set(Object.keys(STATE.byClient));
-    STATE.detalle.forEach(r=>{if(!myCodes.has(String(r.codcli)))return;const d=new Date(r.fechaMs);if(d.getFullYear()===Y&&d.getMonth()===M){const k=d.getDate();byDay[k]=byDay[k]||{imp:0,n:new Set()};byDay[k].imp+=r.imp;byDay[k].n.add(r.codcli);}});
+    const myCodes=new Set(Object.keys(STATE.byClient).map(k=>normCode(k)));
+    STATE.detalle.forEach(r=>{const codc=normCode(r.codcli);if(!myCodes.has(codc))return;const d=new Date(r.fechaMs);if(d.getFullYear()===Y&&d.getMonth()===M){const k=d.getDate();byDay[k]=byDay[k]||{imp:0,n:new Set()};byDay[k].imp+=r.imp;byDay[k].n.add(codc);}});
   }
   const maxImp=Math.max(1,...Object.values(byDay).map(x=>x.imp));
   let html=`<h3>${MES_ES[M]} ${Y}</h3><div class="csub">Toca un día para ver qué facturaste</div><div class="cal-grid">`;
@@ -619,6 +621,10 @@ async function renderMes(){
     html+=`<div class="${cls.join(' ')}" data-d="${d}">${label}</div>`;
   }
   html+='</div><div class="cal-legend"><div class="lg"><div class="sw" style="background:var(--green)"></div>Facturaste alto</div><div class="lg"><div class="sw" style="background:var(--green-l)"></div>Facturaste</div><div class="lg"><div class="sw" style="background:var(--amber-l)"></div>Día sin venta</div><div class="lg"><div class="sw" style="background:var(--gray-xl)"></div>Pendiente</div></div>';
+  if(Object.keys(byDay).length===0){
+    const msg=detErr?'No pudimos cargar el detalle de ventas. Checa tu conexión y vuelve a entrar.':'Aún no vemos facturación diaria del mes. Puede que el detalle de ventas todavía no se haya sincronizado al Sheet.';
+    html+=`<div style="margin-top:14px;padding:14px;background:var(--amber-l);border-radius:12px;font-size:var(--fs-sm);color:#92400E;font-weight:600">⚠️ ${msg}</div>`;
+  }
   $('#cal').innerHTML=html;
   $$('#cal .cal-day[data-d]').forEach(el=>el.addEventListener('click',()=>openDayDetail(+el.dataset.d,byDay[+el.dataset.d])));
   const cs=Object.values(STATE.byClient);const nCli=cs.length;const nAct=cs.filter(c=>c.rFact>0).length;const fact=cs.reduce((s,c)=>s+c.rFact,0);const oT=cs.reduce((s,c)=>s+c.oT,0),rT=cs.reduce((s,c)=>s+c.rT,0);
@@ -637,9 +643,9 @@ function openDayDetail(day,info){
   $('#dmhead').innerHTML=txt;
   if(!info){$('#dmbody').innerHTML='<div class="empty" style="padding:30px"><div class="e-ico">💤</div><div class="e-sb">Este día no tuviste facturación</div></div>';}
   else{
-    const myCodes=new Set(Object.keys(STATE.byClient));
-    const rows=STATE.detalle.filter(r=>{const d=new Date(r.fechaMs);return myCodes.has(String(r.codcli))&&d.getDate()===day&&d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear()});
-    const byCli={};rows.forEach(r=>{byCli[r.codcli]=byCli[r.codcli]||{imp:0,n:0,name:''};byCli[r.codcli].imp+=r.imp;byCli[r.codcli].n++;byCli[r.codcli].name=STATE.byClient[r.codcli]?STATE.byClient[r.codcli].cli:r.codcli});
+    const normToOrig={};Object.keys(STATE.byClient).forEach(k=>{normToOrig[normCode(k)]=k});
+    const rows=STATE.detalle.filter(r=>{const d=new Date(r.fechaMs);return normToOrig[normCode(r.codcli)]&&d.getDate()===day&&d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear()});
+    const byCli={};rows.forEach(r=>{const orig=normToOrig[normCode(r.codcli)];byCli[orig]=byCli[orig]||{imp:0,n:0,name:''};byCli[orig].imp+=r.imp;byCli[orig].n++;byCli[orig].name=STATE.byClient[orig]?STATE.byClient[orig].cli:orig});
     const arr=Object.entries(byCli).sort((a,b)=>b[1].imp-a[1].imp);
     $('#dmbody').innerHTML=arr.map(([cod,d])=>`<div class="cli" data-cod="${esc(cod)}" style="padding:14px 16px;border-bottom:1px solid var(--gray-xl)"><div class="ava g">${esc((d.name||'?').charAt(0).toUpperCase())}</div><div class="inf"><div class="nm">${esc(d.name)}</div><div class="sub">${d.n} ${d.n===1?'compra':'compras'}</div></div><div class="right"><div class="amt">${pesos(d.imp)}</div></div></div>`).join('');
     $$('#dmbody .cli').forEach(el=>el.addEventListener('click',()=>{$('#daymod').classList.add('hidden');openFicha(el.dataset.cod)}));
@@ -649,17 +655,21 @@ function openDayDetail(day,info){
 
 async function renderReportes(){
   $('#pv').textContent=STATE.vendor;
-  $('#rep-body').innerHTML='<div class="rep-card"><div class="spin"></div><div style="text-align:center;color:var(--gray);margin-top:-30px;font-weight:600">Cargando datos del año…</div></div>';
+  $('#rep-body').innerHTML='<div class="rep-card"><div class="spin"></div><div style="text-align:center;color:var(--gray);margin-top:-30px;font-weight:600">Cargando datos del año…<br><small style="font-size:12px">Esto puede tardar 20-40 segundos la primera vez.</small></div></div>';
   try{if(!STATE.detalle)await getDetalleAll();buildReportes();}
-  catch(e){$('#rep-body').innerHTML='<div class="empty"><div class="e-ico">⚠️</div><div class="e-tt">Error al cargar</div><div class="e-sb">Vuelve a intentar con conexión.</div></div>';}
+  catch(e){
+    $('#rep-body').innerHTML=`<div class="rep-card"><div style="text-align:center"><div style="font-size:48px;margin-bottom:10px">⚠️</div><div style="font-size:var(--fs-lg);font-weight:800;margin-bottom:6px">No se pudo cargar</div><div style="font-size:var(--fs-sm);color:var(--gray);margin-bottom:16px">${esc(e.message||'Sin conexión')}</div><button id="rep-retry" style="padding:14px 24px;background:var(--gold);color:var(--navy);border-radius:12px;font-weight:800;font-size:var(--fs-sm);min-height:52px">Volver a intentar</button></div></div>`;
+    const b=$('#rep-retry');if(b)b.addEventListener('click',()=>{STATE.detalle=null;renderReportes()});
+  }
 }
 
 function buildReportes(){
   const Y=new Date().getFullYear();
-  const myCodes=new Set(Object.keys(STATE.byClient));
+  // Map normalized code -> original client code (for lookups)
+  const normToOrig={};Object.keys(STATE.byClient).forEach(k=>{normToOrig[normCode(k)]=k});
   const byCli={};
-  (STATE.detalle||[]).forEach(r=>{if(!myCodes.has(String(r.codcli)))return;const d=new Date(r.fechaMs);if(d.getFullYear()!==Y)return;const x=byCli[r.codcli]=byCli[r.codcli]||{imp:0,n:0};x.imp+=r.imp;x.n++;});
-  const arr=Object.entries(byCli).map(([c,d])=>({cod:c,imp:d.imp,n:d.n,name:STATE.byClient[c]?STATE.byClient[c].cli:c,zona:STATE.byClient[c]?STATE.byClient[c].zona:'—'}));
+  (STATE.detalle||[]).forEach(r=>{const codn=normCode(r.codcli);if(!normToOrig[codn])return;const d=new Date(r.fechaMs);if(d.getFullYear()!==Y)return;const x=byCli[codn]=byCli[codn]||{imp:0,n:0};x.imp+=r.imp;x.n++;});
+  const arr=Object.entries(byCli).map(([c,d])=>{const orig=normToOrig[c];return {cod:orig,imp:d.imp,n:d.n,name:STATE.byClient[orig]?STATE.byClient[orig].cli:c,zona:STATE.byClient[orig]?STATE.byClient[orig].zona:'—'}});
   arr.sort((a,b)=>b.imp-a.imp);
   const total=arr.reduce((s,x)=>s+x.imp,0);
   let acc=0;let n80=0;
@@ -692,7 +702,7 @@ function openFicha(cod){
   const wa=tel?`https://wa.me/52${tel}`:null;
   const waze=(c.lat&&c.lon)?`https://waze.com/ul?ll=${c.lat},${c.lon}&navigate=yes`:null;
   let lastMs=0,last=null;
-  if(STATE.detalle)STATE.detalle.forEach(r=>{if(String(r.codcli)===cod&&r.fechaMs>lastMs){lastMs=r.fechaMs;last=r}});
+  if(STATE.detalle){const nc=normCode(cod);STATE.detalle.forEach(r=>{if(normCode(r.codcli)===nc&&r.fechaMs>lastMs){lastMs=r.fechaMs;last=r}});}
   const dSince=daysSince(lastMs);
   let badge='';
   if(c.rFact>0)badge='<span class="badge">✓ Compró este mes · '+pesos(c.rFact)+'</span>';
@@ -704,6 +714,7 @@ function openFicha(cod){
   $('#fhead').innerHTML=`<div class="nm">${esc(c.cli)}</div><div class="sub">${esc(c.zona)} · ${esc(c.giro||'—')} · Cód. ${esc(c.cod)}</div>${badge}${inact}<div class="acts">${tel?`<a href="tel:${tel}">📞 Llamar</a>`:''}${wa?`<a href="${wa}" target="_blank" class="p">💬 WhatsApp</a>`:''}${waze?`<a href="${waze}" target="_blank">🧭 Waze</a>`:''}</div>`;
   renderFichaTab(STATE.fichaTab||'info');
   $('#ficha').classList.remove('hidden');
+  try{history.pushState({ficha:cod},'','#'+STATE.currentView+'/f-'+cod)}catch(e){}
 }
 function closeFicha(){$('#ficha').classList.add('hidden')}
 function pctCls(o,r){if(o===0)return '';return r>=o?'g':(r>=o*.7?'y':'r')}
@@ -717,10 +728,10 @@ function renderFichaTab(tab){
     function row(lab,o,r){const cls=pctCls(o,r);return `<div class="line-pill ${cls}"><div class="lab">${lab}</div><div class="v">${r}/${o}</div></div>`}
     html+=`<div class="fblock"><h4>Cumplimiento del mes</h4><div class="lines-grid">${row('Acum',c.oT,c.rT)}${row('Moto',c.oM,c.rM)}${row('Lub',c.oL,c.rL)}${row('Filtro',c.oF,c.rF)}${row('Llanta',c.oLL,c.rLL)}</div></div>`;
     let last=null,lastMs=0;
-    if(STATE.detalle)STATE.detalle.forEach(r=>{if(String(r.codcli)===c.cod&&r.fechaMs>lastMs){lastMs=r.fechaMs;last=r}});
+    if(STATE.detalle){const nc=normCode(c.cod);STATE.detalle.forEach(r=>{if(normCode(r.codcli)===nc&&r.fechaMs>lastMs){lastMs=r.fechaMs;last=r}});}
     if(last)html+=`<div class="fblock"><h4>Última compra</h4><div class="flastbuy"><div class="d">${esc(last.fecha)} · Factura ${esc(last.factura||'')}</div><div class="p">${esc(last.desc_prod)}</div><div class="n"><small>${last.cant} u.</small><b>${pesos(last.imp)}</b></div></div></div>`;
     if(STATE.detalle){
-      const myRows=STATE.detalle.filter(r=>String(r.codcli)===c.cod);
+      const nc=normCode(c.cod);const myRows=STATE.detalle.filter(r=>normCode(r.codcli)===nc);
       if(myRows.length){
         const avg=myRows.reduce((s,r)=>s+(r.desc_pct||0),0)/myRows.length;
         html+=`<div class="fblock"><h4>Descuento promedio otorgado (año)</h4><div style="font-size:28px;font-weight:800;color:var(--navy)">${avg.toFixed(1)}%</div><div style="font-size:12px;color:var(--gray);font-weight:600;margin-top:2px">en ${myRows.length} partidas facturadas</div></div>`;
@@ -758,7 +769,7 @@ function renderFichaTab(tab){
 async function loadClientHistory(cod){
   if(STATE.history&&STATE.history[cod])return;
   STATE.history=STATE.history||{};
-  try{const det=await getDetalleAll();const rows=det.filter(r=>String(r.codcli)===String(cod)).sort((a,b)=>b.fechaMs-a.fechaMs);STATE.history[cod]=rows;if(STATE.fichaCod===cod&&STATE.fichaTab==='hist')renderFichaTab('hist');}
+  try{const det=await getDetalleAll();const nc=normCode(cod);const rows=det.filter(r=>normCode(r.codcli)===nc).sort((a,b)=>b.fechaMs-a.fechaMs);STATE.history[cod]=rows;if(STATE.fichaCod===cod&&STATE.fichaTab==='hist')renderFichaTab('hist');}
   catch(e){STATE.history[cod]=[];if(STATE.fichaCod===cod&&STATE.fichaTab==='hist')renderFichaTab('hist');}
 }
 
@@ -772,17 +783,36 @@ async function getDetalleAll(){
   STATE.detalle=all;return all;
 }
 
+async function fetchGASWithTimeout(action,extra,timeoutMs){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeoutMs||90000);
+  try{
+    const body=JSON.stringify(Object.assign({action},extra||{}));
+    const r=await fetch(SAVE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body,signal:ctl.signal});
+    clearTimeout(t);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'Error');
+    return j;
+  }catch(e){clearTimeout(t);throw e}
+}
+
 async function fetchDetallePaged(action){
-  const out=[];let start=2;let safety=0;
-  showSync('Cargando historial de compras…');
-  while(safety++<60){
-    const j=await fetchGAS(action,{startRow:start,pageSize:30000});
+  const out=[];let start=2;let safety=0;let page=0;
+  const PAGE=10000; // más chico = más confiable en celular
+  while(safety++<200){
+    page++;showSync(`Cargando historial · página ${page}…`);
+    let j=null,lastErr=null;
+    for(let retry=0;retry<3;retry++){
+      try{j=await fetchGASWithTimeout(action,{startRow:start,pageSize:PAGE},60000);break}
+      catch(e){lastErr=e;await new Promise(r=>setTimeout(r,1500*(retry+1)))}
+    }
+    if(!j){throw new Error('No se pudo cargar: '+(lastErr&&lastErr.message||'conexión'))}
     const rows=parseCSV(j.csv);const H=rows[0]||[];
     const iCod=H.indexOf('Codigo'),iDesc=H.indexOf('Descripcion'),iCant=H.indexOf('Cantidad'),iImp=H.indexOf('Importe'),iCli=H.indexOf('Cod de cliente'),iClas=H.indexOf('Clasificacion'),iFact=H.indexOf('Factura'),iFec=H.indexOf('Fecha'),iDct=H.indexOf('Descuento');
     rows.slice(1).forEach(r=>{if(r.length<2)return;out.push({cod:r[iCod],desc_prod:r[iDesc],cant:num(r[iCant]),imp:num(r[iImp]),codcli:String(r[iCli]||'').trim(),clasif:r[iClas],factura:r[iFact],fecha:r[iFec],fechaMs:parseDetFecha(r[iFec]),desc_pct:iDct>=0?num(r[iDct]):0});});
     if(j.done)break;start=j.end+1;
   }
-  showSync('Compras cargadas');
+  showSync(`Historial cargado · ${out.length.toLocaleString()} registros`);
   return out;
 }
 
@@ -798,13 +828,26 @@ async function loadCredito(){
   }catch(e){showSync('No se pudo cargar crédito',true)}
 }
 
-function go(view){
+function go(view,noHistory){
   STATE.currentView=view;
+  try{localStorage.setItem('mr_view',view)}catch(e){}
   $$('.view').forEach(v=>v.classList.remove('active'));
   if(view==='home'){$('#home').classList.add('active');renderHomeHero();}
   else{$('#'+view).classList.add('active');if(view==='ruta')renderRuta();if(view==='dia')renderDia();if(view==='mes')renderMes();if(view==='rep')renderReportes();}
   window.scrollTo(0,0);
+  if(!noHistory){
+    try{history.pushState({v:view},'',location.hash||'#'+view)}catch(e){}
+  }
 }
+
+// Back button: close modals first, then navigate home, then stay
+window.addEventListener('popstate',(e)=>{
+  if(!$('#ficha').classList.contains('hidden')){closeFicha();history.pushState({v:STATE.currentView},'','#'+STATE.currentView);return}
+  if(!$('#daymod').classList.contains('hidden')){$('#daymod').classList.add('hidden');history.pushState({v:STATE.currentView},'','#'+STATE.currentView);return}
+  if(STATE.currentView&&STATE.currentView!=='home'){go('home',true);return}
+  // Already home — push again so back button doesn't exit app immediately
+  history.pushState({v:'home'},'','#home');
+});
 
 function tryLogin(){
   const v=$('#in-vend').value.trim();const p=passKey($('#in-pass').value);const remember=$('#in-remember').checked;const err=$('#err');
@@ -815,7 +858,7 @@ function tryLogin(){
   if(passKey(VENDOR_PASS[match])!==p){err.textContent='Contraseña incorrecta';return}
   STATE.vendor=match;
   if(remember){localStorage.setItem('mr_vendor',match);localStorage.setItem('mr_passok','1');}
-  err.textContent='';$('#login').classList.add('hidden');$('#home').classList.add('active');loadData();
+  err.textContent='';$('#login').classList.add('hidden');go('home',true);try{history.pushState({v:'home'},'','#home')}catch(e){}loadData();
 }
 function logout(){
   if(!confirm('¿Cerrar sesión en este teléfono?'))return;
@@ -838,8 +881,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $$('.menu-btn').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
   $$('[data-back]').forEach(b=>b.addEventListener('click',()=>go('home')));
   $$('[data-rfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.filter=c.dataset.rfilt;$$('[data-rfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderMap();renderZones();}));
-  $('#fcls').addEventListener('click',closeFicha);
-  $('#ficha').addEventListener('click',(e)=>{if(e.target.id==='ficha')closeFicha()});
+  $('#fcls').addEventListener('click',()=>{closeFicha();try{history.back()}catch(e){}});
+  $('#ficha').addEventListener('click',(e)=>{if(e.target.id==='ficha'){closeFicha();try{history.back()}catch(e){}}});
   $$('.ftab').forEach(t=>t.addEventListener('click',()=>renderFichaTab(t.dataset.ftab)));
   $('#dcls').addEventListener('click',()=>$('#daymod').classList.add('hidden'));
   $('#daymod').addEventListener('click',(e)=>{if(e.target.id==='daymod')$('#daymod').classList.add('hidden')});
@@ -847,7 +890,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#wk-next').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()+7);renderDia()});
   $$('.logout').forEach(b=>b.addEventListener('click',logout));
   const sv=localStorage.getItem('mr_vendor');
-  if(sv&&localStorage.getItem('mr_passok')){STATE.vendor=sv;$('#login').classList.add('hidden');$('#home').classList.add('active');await await loadData();}
+  if(sv&&localStorage.getItem('mr_passok')){
+    STATE.vendor=sv;
+    $('#login').classList.add('hidden');
+    const lastView=localStorage.getItem('mr_view')||'home';
+    go(lastView==='home'?'home':lastView,true);
+    try{history.pushState({v:lastView},'','#'+lastView)}catch(e){}
+    await loadData();
+  }
 });
 </script>
 </body>
