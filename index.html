@@ -237,6 +237,8 @@ input,select,textarea{font:inherit}
 .map-pin.v{background:var(--green);color:#fff;border-color:#166534}
 .map-pin.r{background:var(--red);color:#fff;border-color:#991B1B}
 .zone-label{background:rgba(255,255,255,.95);border:2px solid currentColor;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.2);white-space:nowrap;text-align:center}
+.map-tt{background:rgba(255,255,255,.96) !important;border:2px solid var(--navy) !important;color:var(--ink) !important;font-size:11px !important;padding:3px 8px !important;border-radius:8px !important;box-shadow:0 2px 6px rgba(0,0,0,.25) !important;text-align:center;line-height:1.3 !important}
+.map-tt::before{display:none}
 .zone-label small{display:block;font-size:10px;font-weight:600;opacity:.75;margin-top:1px}
 
 /* FICHA */
@@ -347,15 +349,21 @@ input,select,textarea{font:inherit}
 
 <div id="ruta" class="view">
   <div class="topbar"><button class="back" data-back>‹</button><div><div class="title">Mi Ruta</div><div class="vend" id="rv">—</div></div><button class="logout">⋯</button></div>
+  <div class="sect-hdr">Zonas de tu cartera<small>toca una zona para ver mapa y clientes</small></div>
+  <div class="zone-list" id="zonesOnly"></div>
+</div>
+
+<div id="zona" class="view">
+  <div class="topbar"><button class="back" id="zona-back">‹</button><div><div class="title" id="zona-title">Zona</div><div class="vend" id="zona-sub">—</div></div><button class="logout">⋯</button></div>
   <div class="filt">
-    <button class="chip on" data-rfilt="all">Todos</button>
-    <button class="chip" data-rfilt="obj">Con objetivo</button>
-    <button class="chip" data-rfilt="noobj">Sin objetivo</button>
-    <button class="chip" data-rfilt="act">Ya compraron</button>
-    <button class="chip" data-rfilt="sv">Sin venta</button>
+    <button class="chip on" data-zfilt="all">Todos</button>
+    <button class="chip" data-zfilt="obj">Con objetivo</button>
+    <button class="chip" data-zfilt="noobj">Sin objetivo</button>
+    <button class="chip" data-zfilt="act">Ya compraron</button>
+    <button class="chip" data-zfilt="sv">Sin venta</button>
   </div>
   <div id="mapwrap"><div id="map"></div></div>
-  <div class="zone-list" id="zlist"></div>
+  <div id="zcli-list" class="zone-list"></div>
 </div>
 
 <div id="dia" class="view">
@@ -474,7 +482,7 @@ function buildVendorView(){
   STATE.byClient=byClient;STATE.commentRows=commentRows;STATE.month={y:LY,m:LM};
   renderHomeHero();
   const cv=STATE.currentView;
-  if(cv==='ruta')renderRuta();else if(cv==='dia')renderDia();else if(cv==='mes')renderMes();else if(cv==='rep')renderReportes();
+  if(cv==='ruta')renderRuta();else if(cv==='zona')renderZona();else if(cv==='dia')renderDia();else if(cv==='mes')renderMes();else if(cv==='rep')renderReportes();
 }
 
 // "Compró este mes" = hay facturación real del mes (sale solo de Macro)
@@ -482,76 +490,111 @@ function compraEsteMes(cod){const c=STATE.byClient[cod];return c&&c.rFact>0}
 
 function renderHomeHero(){$('#h-name').textContent=STATE.vendor||'';const {y,m}=STATE.month||{};$('#h-month').textContent=(m?m.charAt(0)+m.slice(1).toLowerCase():'')+(y?' '+y:'');const cs=Object.values(STATE.byClient);const nCli=cs.length;const nAct=cs.filter(c=>c.rFact>0||c.rT>0).length;const oT=cs.reduce((s,c)=>s+c.oT,0),rT=cs.reduce((s,c)=>s+c.rT,0);const pct=oT>0?Math.round(rT/oT*100):0;$('#s-cli').textContent=nCli;$('#s-vis').textContent=nAct;$('#s-lth').textContent=pct+'%';}
 
-function filteredClients(){const f=STATE.filter;const cs=Object.values(STATE.byClient);if(f==='obj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)>0);if(f==='noobj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)===0);if(f==='act')return cs.filter(c=>c.rFact>0);if(f==='sv')return cs.filter(c=>c.rFact===0);return cs;}
-function renderRuta(){$('#rv').textContent=STATE.vendor;renderMap();renderZones()}
+function applyFilter(cs,f){if(f==='obj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)>0);if(f==='noobj')return cs.filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)===0);if(f==='act')return cs.filter(c=>c.rFact>0);if(f==='sv')return cs.filter(c=>c.rFact===0);return cs}
+function filteredClients(){return applyFilter(Object.values(STATE.byClient),STATE.filter)}
+function renderRuta(){
+  $('#rv').textContent=STATE.vendor;
+  const cs=Object.values(STATE.byClient);
+  const byZ={};cs.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
+  const zones=Object.keys(byZ).sort((a,b)=>byZ[b].reduce((s,c)=>s+c.rFact,0)-byZ[a].reduce((s,c)=>s+c.rFact,0));
+  let html='';
+  zones.forEach(z=>{
+    const cl=byZ[z];const tot=cl.reduce((s,c)=>s+c.rFact,0);const act=cl.filter(c=>c.rFact>0).length;
+    const nSinLoc=cl.filter(c=>!c.lat||!c.lon).length;const col=zColor(z);
+    const loc=nSinLoc>0?` · <span style="color:var(--amber);font-weight:700">${nSinLoc} sin ubicación</span>`:'';
+    html+=`<div class="zone-card" data-zone="${esc(z)}" style="cursor:pointer">
+      <div class="zone-head" style="color:${col}">
+        <div class="zone-dot" style="background:${col};color:${col}"></div>
+        <div class="nm" style="color:var(--ink)">${esc(z)}<div class="meta">${cl.length} clientes · ${act} activos${loc}</div></div>
+        <div style="text-align:right;flex-shrink:0;margin-left:10px"><div style="font-size:var(--fs-md);font-weight:800;color:var(--ink)">${pesos(tot)}</div><div style="font-size:11px;color:var(--gray);font-weight:600">este mes</div></div>
+        <div class="caret" style="transform:rotate(-90deg)">▾</div>
+      </div>
+    </div>`;
+  });
+  $('#zonesOnly').innerHTML=html||'<div class="empty"><div class="e-ico">🗺️</div><div class="e-tt">Sin zonas</div></div>';
+  $$('#zonesOnly .zone-card').forEach(el=>el.addEventListener('click',()=>openZona(el.dataset.zone)));
+}
+
+function openZona(zone){
+  STATE.selectedZone=zone;STATE.filter='all';
+  $$('[data-zfilt]').forEach(c=>c.classList.toggle('on',c.dataset.zfilt==='all'));
+  go('zona');
+  try{history.pushState({v:'zona',z:zone},'','#zona/'+encodeURIComponent(zone))}catch(e){}
+}
+
+function renderZona(){
+  if(!STATE.selectedZone)return go('ruta',true);
+  $('#zona-title').textContent=STATE.selectedZone;
+  $('#zona-sub').textContent=STATE.vendor;
+  renderMap();renderZonaList();
+}
 
 function convexHull(pts){if(pts.length<3)return pts.slice();pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cross=(O,A,B)=>(A[0]-O[0])*(B[1]-O[1])-(A[1]-O[1])*(B[0]-O[0]);const lower=[];for(const p of pts){while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();lower.push(p)}const upper=[];for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();upper.push(p)}return lower.slice(0,-1).concat(upper.slice(0,-1));}
 function expandHull(pts,factor){if(pts.length<2)return pts;const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length;const cy=pts.reduce((s,p)=>s+p[1],0)/pts.length;return pts.map(p=>[cx+(p[0]-cx)*factor,cy+(p[1]-cy)*factor]);}
 
 function renderMap(){
-  const all=filteredClients().filter(c=>c.lat&&c.lon&&Math.abs(c.lat)<40&&Math.abs(c.lon)<120);
+  // Zone-scoped: only the selected zone's clients
+  const z=STATE.selectedZone;
+  const zoneClients=Object.values(STATE.byClient).filter(c=>c.zona===z);
+  const cs=applyFilter(zoneClients,STATE.filter);
+  const withLoc=cs.filter(c=>c.lat&&c.lon&&Math.abs(c.lat)<40&&Math.abs(c.lon)<180);
   if(!STATE.map){
     STATE.map=L.map('map',{zoomControl:true,attributionControl:false}).setView([20.12,-98.73],9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(STATE.map);
-    STATE.markers=L.markerClusterGroup({maxClusterRadius:50,showCoverageOnHover:false,spiderfyOnMaxZoom:true});
+    STATE.markers=L.markerClusterGroup({maxClusterRadius:35,showCoverageOnHover:false,spiderfyOnMaxZoom:true});
     STATE.map.addLayer(STATE.markers);
     setTimeout(()=>STATE.map.invalidateSize(),250);
   }
   STATE.markers.clearLayers();
   STATE.zonePolys.forEach(p=>STATE.map.removeLayer(p));STATE.zonePolys=[];
   STATE.zoneLabels.forEach(p=>STATE.map.removeLayer(p));STATE.zoneLabels=[];
-  const byZ={};all.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
-  Object.entries(byZ).forEach(([z,arr])=>{
-    if(arr.length<2||z==='SIN IDENTIFICAR')return;
-    const pts=arr.map(c=>[c.lat,c.lon]);
+  const col=zColor(z);
+  // Hull just for this zone
+  if(withLoc.length>=3){
+    const pts=withLoc.map(c=>[c.lat,c.lon]);
     let hull=convexHull(pts);hull=expandHull(hull,1.08);
-    const col=zColor(z);
     const poly=L.polygon(hull,{color:col,weight:2,fillColor:col,fillOpacity:.12,dashArray:'5,5'});
     poly.addTo(STATE.map);STATE.zonePolys.push(poly);
-    const cx=hull.reduce((s,p)=>s+p[0],0)/hull.length;const cy=hull.reduce((s,p)=>s+p[1],0)/hull.length;
-    const tot=arr.reduce((s,c)=>s+c.rFact,0);
-    const lbl=L.marker([cx,cy],{icon:L.divIcon({html:`<div class="zone-label" style="color:${col}">${esc(z)}<small>${pesosShort(tot)} · ${arr.length} cli.</small></div>`,className:'',iconSize:null,iconAnchor:[50,20]}),interactive:false});
-    lbl.addTo(STATE.map);STATE.zoneLabels.push(lbl);
-  });
+  }
   const bounds=[];
-  all.forEach(c=>{
+  withLoc.forEach(c=>{
     const vt=compraEsteMes(c.cod);
     const cls=vt?'v':(c.rFact===0&&c.oT>0?'r':'');
     const sym=vt?'✓':(cls==='r'?'!':'');
-    const col=zColor(c.zona);
     const style=cls===''?`background:${col};border-color:${col};color:#fff`:'';
     const ico=L.divIcon({html:`<div class="map-pin ${cls}" style="${style}">${sym}</div>`,iconSize:[32,32]});
     const m=L.marker([c.lat,c.lon],{icon:ico});
     const pctT=c.oT>0?Math.round(c.rT/c.oT*100):0;
     const linkId='fl_'+c.cod.replace(/\W/g,'');
-    m.bindPopup(`<div style="font-size:14px;line-height:1.5"><b>${esc(c.cli)}</b><br><small style="color:#666">${esc(c.zona)} · ${esc(c.giro||'—')}</small><br>Facturado mes: <b>${pesos(c.rFact)}</b><br>Acum: ${c.rT}/${c.oT} (${pctT}%)<br><a href="#" id="${linkId}" style="color:#1E2761;font-weight:800;display:inline-block;margin-top:6px">Abrir ficha ›</a></div>`);
+    m.bindPopup(`<div style="font-size:14px;line-height:1.5"><b>${esc(c.cli)}</b><br><small style="color:#666">${esc(c.giro||'—')}</small><br>Facturado mes: <b>${pesos(c.rFact)}</b><br>Acum: ${c.rT}/${c.oT} (${pctT}%)<br><a href="#" id="${linkId}" style="color:#1E2761;font-weight:800;display:inline-block;margin-top:6px">Abrir ficha ›</a></div>`);
     m.on('popupopen',()=>{const l=document.getElementById(linkId);if(l)l.onclick=(e)=>{e.preventDefault();m.closePopup();openFicha(c.cod)}});
+    // Permanent label with name+amount (visible from zoom 12+)
+    m.bindTooltip(`<b>${esc((c.cli||'').substring(0,22))}</b><br>${pesos(c.rFact)}`,{permanent:true,direction:'top',offset:[0,-16],className:'map-tt'});
     STATE.markers.addLayer(m);bounds.push([c.lat,c.lon]);
   });
-  if(bounds.length){try{STATE.map.fitBounds(bounds,{padding:[30,30],maxZoom:12})}catch(e){}}
+  if(bounds.length){try{STATE.map.fitBounds(bounds,{padding:[40,40],maxZoom:14})}catch(e){}}
   setTimeout(()=>STATE.map.invalidateSize(),100);
 }
 
-function renderZones(){
-  const cs=filteredClients();
-  const byZ={};cs.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
-  const zones=Object.keys(byZ).sort((a,b)=>byZ[b].reduce((s,c)=>s+c.rFact,0)-byZ[a].reduce((s,c)=>s+c.rFact,0));
+function renderZonaList(){
+  const z=STATE.selectedZone;
+  const zoneClients=Object.values(STATE.byClient).filter(c=>c.zona===z);
+  const cs=applyFilter(zoneClients,STATE.filter);
+  const col=zColor(z);
+  const nSinLoc=cs.filter(c=>!c.lat||!c.lon).length;
+  const tot=cs.reduce((s,c)=>s+c.rFact,0);
+  let header=`<div class="zone-card" style="padding:14px 16px;margin:6px 0 10px"><div style="display:flex;align-items:center;gap:10px"><div class="zone-dot" style="background:${col};color:${col}"></div><div style="flex:1"><div style="font-weight:800">${esc(z)}</div><div style="font-size:12px;color:var(--gray);font-weight:600">${cs.length} clientes · ${pesos(tot)}${nSinLoc?' · '+nSinLoc+' sin ubicación':''}</div></div></div></div>`;
   let html='';
-  zones.forEach(z=>{
-    const cl=byZ[z];const tot=cl.reduce((s,c)=>s+c.rFact,0);const act=cl.filter(c=>c.rFact>0).length;const col=zColor(z);
-    html+=`<div class="zone-card"><div class="zone-head" style="color:${col}"><div class="zone-dot" style="background:${col};color:${col}"></div><div class="nm" style="color:var(--ink)">${esc(z)}<div class="meta">${act} de ${cl.length} activos · ${pesos(tot)}</div></div><div class="caret">▾</div></div><div class="zone-body">`;
-    cl.sort((a,b)=>b.rFact-a.rFact).forEach(c=>{
-      const vt=compraEsteMes(c.cod);
-      const avCls=vt?'g':(c.rFact>0?'g':(c.oT>0?'r':'b'));
-      const ini=vt?'✓':((c.cli||'?').trim().charAt(0).toUpperCase());
-      const pctT=c.oT>0?Math.round(c.rT/c.oT*100):0;
-      html+=`<div class="cli" data-cod="${esc(c.cod)}"><div class="ava ${avCls}">${esc(ini)}</div><div class="inf"><div class="nm">${esc(c.cli)}</div><div class="sub">${esc(c.giro||'—')} · ${esc(c.cod)}</div></div><div class="right"><div class="amt">${pesos(c.rFact)}</div><div class="pct">Acum ${pctT}%</div></div></div>`;
-    });
-    html+='</div></div>';
+  cs.sort((a,b)=>b.rFact-a.rFact).forEach(c=>{
+    const vt=compraEsteMes(c.cod);
+    const avCls=vt?'g':(c.rFact>0?'g':(c.oT>0?'r':'b'));
+    const ini=vt?'✓':((c.cli||'?').trim().charAt(0).toUpperCase());
+    const pctT=c.oT>0?Math.round(c.rT/c.oT*100):0;
+    const noLoc=(!c.lat||!c.lon)?'<span style="display:inline-block;background:var(--amber-l);color:#92400E;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:5px">📍 FALTA UBICACIÓN</span>':'';
+    html+=`<div class="zone-card" style="margin-bottom:8px"><div class="cli" data-cod="${esc(c.cod)}"><div class="ava ${avCls}">${esc(ini)}</div><div class="inf"><div class="nm">${esc(c.cli)}${noLoc}</div><div class="sub">${esc(c.giro||'—')} · ${esc(c.cod)}</div></div><div class="right"><div class="amt">${pesos(c.rFact)}</div><div class="pct">Acum ${pctT}%</div></div></div></div>`;
   });
-  $('#zlist').innerHTML=html||'<div class="empty"><div class="e-ico">🗺️</div><div class="e-tt">No hay clientes</div><div class="e-sb">Prueba otro filtro.</div></div>';
-  $$('#zlist .zone-head').forEach(el=>el.addEventListener('click',()=>{el.classList.toggle('open');el.nextElementSibling.classList.toggle('open')}));
-  $$('#zlist .cli').forEach(el=>el.addEventListener('click',()=>openFicha(el.dataset.cod)));
+  $('#zcli-list').innerHTML=header+html||'<div class="empty"><div class="e-tt">Sin clientes con este filtro</div></div>';
+  $$('#zcli-list .cli').forEach(el=>el.addEventListener('click',()=>openFicha(el.dataset.cod)));
 }
 
 function startOfWeek(d){const x=new Date(d);const day=x.getDay();const diff=(day===0?-6:1-day);x.setDate(x.getDate()+diff);x.setHours(0,0,0,0);return x}
@@ -569,7 +612,7 @@ function renderDia(){
     wk+=`<div class="${cls.join(' ')}" data-iso="${isoDate(d)}"><div class="dow">${DOW_SHORT[d.getDay()]}</div><div class="dn">${d.getDate()}</div><div class="ct">${ct} cli.</div></div>`;
   }
   $('#week').innerHTML=wk;
-  $$('#week .wday').forEach(w=>w.addEventListener('click',()=>{STATE.selectedDate=new Date(w.dataset.iso);renderDia()}));
+  $$('#week .wday').forEach(w=>w.addEventListener('click',()=>{const p=w.dataset.iso.split('-');STATE.selectedDate=new Date(+p[0],+p[1]-1,+p[2]);renderDia()}));
   const dowKey=DOW_ES[sel.getDay()];
   $('#hdow').textContent=dowKey;
   $('#hdate').textContent=sel.getDate()+' de '+MES_ES[sel.getMonth()].toLowerCase()+' '+sel.getFullYear();
@@ -579,7 +622,10 @@ function renderDia(){
   cs.sort((a,b)=>b._urg-a._urg||(b.oT+b.oF+b.oL+b.oM+b.oLL)-(a.oT+a.oF+a.oL+a.oM+a.oLL));
   $('#hcount').textContent=cs.length;
   if(!cs.length){$('#hlist').innerHTML='<div class="empty"><div class="e-ico">🧘</div><div class="e-tt">Sin clientes</div><div class="e-sb">No hay visitas para este día.</div></div>';return}
-  let html='';
+  // Zonas del día
+  const byZ={};cs.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
+  const zoneBadges=Object.entries(byZ).sort((a,b)=>b[1].length-a[1].length).map(([z,arr])=>`<span style="display:inline-block;background:${zColor(z)};color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;margin-right:6px;margin-bottom:6px">${esc(z)} · ${arr.length}</span>`).join('');
+  let html=`<div style="padding:4px 14px 14px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Zonas de reparto hoy</div>${zoneBadges}</div>`;
   cs.forEach((c,i)=>{
     const vt=compraEsteMes(c.cod);
     const tel=c.tel?c.tel.replace(/[^0-9]/g,''):'';
@@ -629,9 +675,11 @@ async function renderMes(){
     html+=`<div class="${cls.join(' ')}" data-d="${d}">${label}</div>`;
   }
   html+='</div><div class="cal-legend"><div class="lg"><div class="sw" style="background:var(--green)"></div>Facturaste alto</div><div class="lg"><div class="sw" style="background:var(--green-l)"></div>Facturaste</div><div class="lg"><div class="sw" style="background:var(--amber-l)"></div>Día sin venta</div><div class="lg"><div class="sw" style="background:var(--gray-xl)"></div>Pendiente</div></div>';
+  const detCount=(STATE.detalle||[]).length;
   if(Object.keys(byDay).length===0){
-    const msg=detErr?'No pudimos cargar el detalle de ventas. Checa tu conexión y vuelve a entrar.':'Aún no vemos facturación diaria del mes. Puede que el detalle de ventas todavía no se haya sincronizado al Sheet.';
+    const msg=detErr?'No pudimos cargar el detalle de ventas. Checa tu conexión y vuelve a entrar.':`Aún no vemos facturación diaria de ${MES_ES[M].toLowerCase()} ${Y}. Puede que el detalle de ventas todavía no se haya sincronizado al Sheet, o que el periodo elegido no tenga ventas.`;
     html+=`<div style="margin-top:14px;padding:14px;background:var(--amber-l);border-radius:12px;font-size:var(--fs-sm);color:#92400E;font-weight:600">⚠️ ${msg}</div>`;
+    html+=`<div style="margin-top:10px;font-size:11px;color:var(--gray);text-align:center">Diagnóstico: ${detCount.toLocaleString()} registros totales descargados del detalle.</div>`;
   }
   $('#cal').innerHTML=html;
   $$('#cal .cal-day[data-d]').forEach(el=>el.addEventListener('click',()=>openDayDetail(+el.dataset.d,byDay[+el.dataset.d])));
@@ -802,8 +850,8 @@ async function getDetalleAll(onProgress){
   const useAE=(STATE.vendor==='Jose L.'||STATE.vendor==='Celene S.');
   const useLL=(STATE.vendor!=='Jose L.');
   const sources=[];
-  if(useLL)sources.push(['getDetalle','det_ll','Llanterama']);
-  if(useAE)sources.push(['getDetalleAE','det_ae','Autoeléctrica']);
+  if(useLL)sources.push(['getDetalle','det_ll_v2','Llanterama']);
+  if(useAE)sources.push(['getDetalleAE','det_ae_v2','Autoeléctrica']);
   const all=[];
   for(let i=0;i<sources.length;i++){
     const [action,ckey,label]=sources[i];
@@ -877,7 +925,7 @@ function go(view,noHistory){
   try{localStorage.setItem('mr_view',view)}catch(e){}
   $$('.view').forEach(v=>v.classList.remove('active'));
   if(view==='home'){$('#home').classList.add('active');renderHomeHero();}
-  else{$('#'+view).classList.add('active');if(view==='ruta')renderRuta();if(view==='dia')renderDia();if(view==='mes')renderMes();if(view==='rep')renderReportes();}
+  else{$('#'+view).classList.add('active');if(view==='ruta')renderRuta();if(view==='zona')renderZona();if(view==='dia')renderDia();if(view==='mes')renderMes();if(view==='rep')renderReportes();}
   window.scrollTo(0,0);
   if(!noHistory){
     try{history.pushState({v:view},'',location.hash||'#'+view)}catch(e){}
@@ -924,7 +972,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#in-pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin()});
   $$('.menu-btn').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
   $$('[data-back]').forEach(b=>b.addEventListener('click',()=>go('home')));
-  $$('[data-rfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.filter=c.dataset.rfilt;$$('[data-rfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderMap();renderZones();}));
+  $$('[data-zfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.filter=c.dataset.zfilt;$$('[data-zfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderMap();renderZonaList();}));
+  $('#zona-back').addEventListener('click',()=>{STATE.selectedZone=null;go('ruta')});
   $('#fcls').addEventListener('click',()=>{closeFicha();try{history.back()}catch(e){}});
   $('#ficha').addEventListener('click',(e)=>{if(e.target.id==='ficha'){closeFicha();try{history.back()}catch(e){}}});
   $$('.ftab').forEach(t=>t.addEventListener('click',()=>renderFichaTab(t.dataset.ftab)));
