@@ -778,8 +778,8 @@ async function getDetalleAll(){
   const useAE=(STATE.vendor==='Jose L.'||STATE.vendor==='Celene S.');
   const useLL=(STATE.vendor!=='Jose L.');
   const all=[];
-  if(useLL){const c=await cacheGet('det_ll');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getdetallell');await cacheSet('det_ll',{rows,ts:Date.now()});all.push(...rows)}}
-  if(useAE){const c=await cacheGet('det_ae');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getdetalleaut');await cacheSet('det_ae',{rows,ts:Date.now()});all.push(...rows)}}
+  if(useLL){const c=await cacheGet('det_ll');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getDetalle');await cacheSet('det_ll',{rows,ts:Date.now()});all.push(...rows)}}
+  if(useAE){const c=await cacheGet('det_ae');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getDetalleAE');await cacheSet('det_ae',{rows,ts:Date.now()});all.push(...rows)}}
   STATE.detalle=all;return all;
 }
 
