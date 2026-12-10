@@ -372,6 +372,7 @@ input,select,textarea{font:inherit}
 
 <div id="mes" class="view">
   <div class="topbar"><button class="back" data-back>‹</button><div><div class="title">Mi Mes</div><div class="vend" id="mv">—</div></div><button class="logout">⋯</button></div>
+  <div class="weekbar"><button id="mn-prev">‹</button><b id="mn-lbl">Mes</b><button id="mn-next">›</button></div>
   <div class="cal" id="cal"></div>
   <div class="mensual-stats" id="mstats"></div>
   <div class="sect-hdr">Clientes que ya te compraron<small>ordenados por facturación del mes</small></div>
@@ -437,7 +438,8 @@ function keyName(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function passKey(s){return String(s||'').toLowerCase().replace(/\s+/g,'')}
 function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function todayISO(){return isoDate(new Date())}
-function parseLatLon(v){if(v==null||v==='')return null;let s=String(v).replace(/,/g,'').replace(/[^0-9.\-]/g,'');if(!s||s==='-')return null;let n=parseFloat(s);if(isNaN(n))return null;while(Math.abs(n)>=1000)n=n/10;return n;}
+function parseLatLon(v){if(v==null||v==='')return null;let s=String(v).replace(/,/g,'').replace(/[^0-9.\-]/g,'');if(!s||s==='-')return null;let n=parseFloat(s);if(isNaN(n))return null;// Divide while out-of-range (max longitud 180, max latitud 90)
+let g=0;while(Math.abs(n)>180&&g++<12)n=n/10;return n;}
 function parseDetFecha(s){if(!s)return 0;const m=String(s).match(/(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);if(!m)return 0;const d=+m[1],mo=MESES_ES_SHORT[m[2].toLowerCase()]||0;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
 function showSync(msg,isErr){const c=$('#sync');const t=$('#synctxt');t.textContent=msg;c.classList.toggle('err',!!isErr);c.classList.add('show');clearTimeout(showSync._t);showSync._t=setTimeout(()=>c.classList.remove('show'),3500);}
 function daysSince(ms){if(!ms)return null;return Math.floor((Date.now()-ms)/(1000*3600*24))}
@@ -595,12 +597,18 @@ function renderDia(){
 
 async function renderMes(){
   $('#mv').textContent=STATE.vendor;
-  const today=new Date();const Y=today.getFullYear(),M=today.getMonth();
+  const today=new Date();today.setHours(0,0,0,0);
+  if(!STATE.mesViewDate)STATE.mesViewDate=new Date(today.getFullYear(),today.getMonth(),1);
+  const Y=STATE.mesViewDate.getFullYear(),M=STATE.mesViewDate.getMonth();
+  const isCurrentMonth=(Y===today.getFullYear()&&M===today.getMonth());
+  $('#mn-lbl').textContent=MES_ES[M]+' '+Y;
+  $('#mn-next').style.visibility=isCurrentMonth?'hidden':'visible';
   const first=new Date(Y,M,1).getDay();const dim=new Date(Y,M+1,0).getDate();
   let byDay={};let detErr=false;
   if(!STATE.detalle){
-    $('#cal').innerHTML=`<h3>${MES_ES[M]} ${Y}</h3><div class="csub">Cargando facturación diaria…</div><div class="spin"></div>`;
-    try{await getDetalleAll()}catch(e){detErr=true}
+    $('#cal').innerHTML=`<h3>${MES_ES[M]} ${Y}</h3><div class="csub">Descargando historial…</div><div class="rep-bar" id="mes-progbar" style="height:20px;margin-top:14px"><div class="rep-bar-fill" id="mes-progfill" style="width:0%;transition:width .3s"></div></div><div style="text-align:center;margin-top:8px;font-size:var(--fs-sm);font-weight:700;color:var(--navy)" id="mes-progtxt">0%</div>`;
+    try{await getDetalleAll((p)=>{const pf=$('#mes-progfill');const pt=$('#mes-progtxt');if(pf)pf.style.width=p.pct+'%';if(pt)pt.textContent=p.pct+'%';})}
+    catch(e){detErr=true}
   }
   if(STATE.detalle){
     const myCodes=new Set(Object.keys(STATE.byClient).map(k=>normCode(k)));
@@ -613,7 +621,7 @@ async function renderMes(){
   for(let d=1;d<=dim;d++){
     const dt=new Date(Y,M,d);const dow=dt.getDay();
     const cls=['cal-day'];const info=byDay[d];
-    if(d===today.getDate())cls.push('tdy');
+    if(isCurrentMonth&&d===today.getDate())cls.push('tdy');
     if(info){const int=info.imp/maxImp;cls.push(int>.5?'g':'gg')}
     else if(dow===0)cls.push('ot');
     else if(dt<=today)cls.push('y');
@@ -638,13 +646,14 @@ async function renderMes(){
 }
 
 function openDayDetail(day,info){
-  const today=new Date();const dt=new Date(today.getFullYear(),today.getMonth(),day);
-  const txt=info?`<div class="nm">${day} de ${MES_ES[today.getMonth()].toLowerCase()}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())}</div><div class="badge">${pesos(info.imp)} · ${info.n.size} clientes</div>`:`<div class="nm">${day} de ${MES_ES[today.getMonth()].toLowerCase()}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())} · sin facturación</div>`;
+  const mv=STATE.mesViewDate||new Date();const Y=mv.getFullYear(),M=mv.getMonth();
+  const dt=new Date(Y,M,day);
+  const txt=info?`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())}</div><div class="badge">${pesos(info.imp)} · ${info.n.size} clientes</div>`:`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())} · sin facturación</div>`;
   $('#dmhead').innerHTML=txt;
   if(!info){$('#dmbody').innerHTML='<div class="empty" style="padding:30px"><div class="e-ico">💤</div><div class="e-sb">Este día no tuviste facturación</div></div>';}
   else{
     const normToOrig={};Object.keys(STATE.byClient).forEach(k=>{normToOrig[normCode(k)]=k});
-    const rows=STATE.detalle.filter(r=>{const d=new Date(r.fechaMs);return normToOrig[normCode(r.codcli)]&&d.getDate()===day&&d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear()});
+    const rows=STATE.detalle.filter(r=>{const d=new Date(r.fechaMs);return normToOrig[normCode(r.codcli)]&&d.getDate()===day&&d.getMonth()===M&&d.getFullYear()===Y});
     const byCli={};rows.forEach(r=>{const orig=normToOrig[normCode(r.codcli)];byCli[orig]=byCli[orig]||{imp:0,n:0,name:''};byCli[orig].imp+=r.imp;byCli[orig].n++;byCli[orig].name=STATE.byClient[orig]?STATE.byClient[orig].cli:orig});
     const arr=Object.entries(byCli).sort((a,b)=>b[1].imp-a[1].imp);
     $('#dmbody').innerHTML=arr.map(([cod,d])=>`<div class="cli" data-cod="${esc(cod)}" style="padding:14px 16px;border-bottom:1px solid var(--gray-xl)"><div class="ava g">${esc((d.name||'?').charAt(0).toUpperCase())}</div><div class="inf"><div class="nm">${esc(d.name)}</div><div class="sub">${d.n} ${d.n===1?'compra':'compras'}</div></div><div class="right"><div class="amt">${pesos(d.imp)}</div></div></div>`).join('');
@@ -655,8 +664,22 @@ function openDayDetail(day,info){
 
 async function renderReportes(){
   $('#pv').textContent=STATE.vendor;
-  $('#rep-body').innerHTML='<div class="rep-card"><div class="spin"></div><div style="text-align:center;color:var(--gray);margin-top:-30px;font-weight:600">Cargando datos del año…<br><small style="font-size:12px">Esto puede tardar 20-40 segundos la primera vez.</small></div></div>';
-  try{if(!STATE.detalle)await getDetalleAll();buildReportes();}
+  $('#rep-body').innerHTML=`<div class="rep-card">
+    <h3>Preparando tus reportes</h3>
+    <div class="csub">Descargando historial de ventas del año en curso</div>
+    <div class="rep-bar" id="rep-progbar" style="height:28px;margin-top:20px"><div class="rep-bar-fill" id="rep-progfill" style="width:0%;transition:width .3s"></div></div>
+    <div style="text-align:center;margin-top:12px;font-size:var(--fs-sm);font-weight:700;color:var(--navy)" id="rep-progtxt">0%</div>
+    <div style="text-align:center;margin-top:6px;font-size:12px;color:var(--gray);font-weight:500" id="rep-progsub">Puede tardar 20-60 segundos la primera vez. Después abre al instante.</div>
+  </div>`;
+  try{
+    if(!STATE.detalle)await getDetalleAll((p)=>{
+      const pf=$('#rep-progfill');const pt=$('#rep-progtxt');const ps=$('#rep-progsub');
+      if(pf)pf.style.width=p.pct+'%';
+      if(pt)pt.textContent=p.pct+'%';
+      if(ps)ps.textContent=p.phase+(p.loaded?` · ${p.loaded.toLocaleString()} de ${p.total.toLocaleString()} registros`:'');
+    });
+    buildReportes();
+  }
   catch(e){
     $('#rep-body').innerHTML=`<div class="rep-card"><div style="text-align:center"><div style="font-size:48px;margin-bottom:10px">⚠️</div><div style="font-size:var(--fs-lg);font-weight:800;margin-bottom:6px">No se pudo cargar</div><div style="font-size:var(--fs-sm);color:var(--gray);margin-bottom:16px">${esc(e.message||'Sin conexión')}</div><button id="rep-retry" style="padding:14px 24px;background:var(--gold);color:var(--navy);border-radius:12px;font-weight:800;font-size:var(--fs-sm);min-height:52px">Volver a intentar</button></div></div>`;
     const b=$('#rep-retry');if(b)b.addEventListener('click',()=>{STATE.detalle=null;renderReportes()});
@@ -664,11 +687,12 @@ async function renderReportes(){
 }
 
 function buildReportes(){
-  const Y=new Date().getFullYear();
+  const now=new Date();const Y=now.getFullYear();const curM=now.getMonth();
   // Map normalized code -> original client code (for lookups)
   const normToOrig={};Object.keys(STATE.byClient).forEach(k=>{normToOrig[normCode(k)]=k});
   const byCli={};
-  (STATE.detalle||[]).forEach(r=>{const codn=normCode(r.codcli);if(!normToOrig[codn])return;const d=new Date(r.fechaMs);if(d.getFullYear()!==Y)return;const x=byCli[codn]=byCli[codn]||{imp:0,n:0};x.imp+=r.imp;x.n++;});
+  // Excluir el mes en curso (sólo meses cerrados cuentan para el 80/20)
+  (STATE.detalle||[]).forEach(r=>{const codn=normCode(r.codcli);if(!normToOrig[codn])return;const d=new Date(r.fechaMs);if(d.getFullYear()!==Y)return;if(d.getMonth()===curM)return;const x=byCli[codn]=byCli[codn]||{imp:0,n:0};x.imp+=r.imp;x.n++;});
   const arr=Object.entries(byCli).map(([c,d])=>{const orig=normToOrig[c];return {cod:orig,imp:d.imp,n:d.n,name:STATE.byClient[orig]?STATE.byClient[orig].cli:c,zona:STATE.byClient[orig]?STATE.byClient[orig].zona:'—'}});
   arr.sort((a,b)=>b.imp-a.imp);
   const total=arr.reduce((s,x)=>s+x.imp,0);
@@ -681,7 +705,7 @@ function buildReportes(){
   const top10=arr.slice(0,10);
   const noVen=Object.values(STATE.byClient).filter(c=>(c.oT+c.oF+c.oL+c.oM+c.oLL)>0&&c.rFact===0).sort((a,b)=>(b.oT+b.oF+b.oL+b.oM+b.oLL)-(a.oT+a.oF+a.oL+a.oM+a.oLL)).slice(0,10);
   let html='';
-  html+=`<div class="rep-card"><h3>Año ${Y}</h3><div class="csub">Resumen de tu desempeño anual</div><div class="rep-big">${pesos(total)}</div><div class="rep-big-sub">Facturación acumulada · ${arr.length} clientes compraron</div></div>`;
+  html+=`<div class="rep-card"><h3>Año ${Y}</h3><div class="csub">Meses cerrados de enero a ${MES_ES[Math.max(0,curM-1)].toLowerCase()} (el mes en curso no cuenta hasta cerrar)</div><div class="rep-big">${pesos(total)}</div><div class="rep-big-sub">Facturación acumulada · ${arr.length} clientes compraron</div></div>`;
   const w8020=total?Math.round(n80/arr.length*100):0;
   html+=`<div class="rep-card"><h3>Regla 80/20</h3><div class="csub">Los clientes que te generan el 80% de las ventas</div><div class="rep-big">${n80} <small style="font-size:16px;color:var(--gray);font-weight:600">clientes</small></div><div class="rep-big-sub">= ${pctCli}% de tu cartera activa</div><div class="rep-bar"><div class="rep-bar-fill" style="width:${w8020}%"></div><div class="rep-bar-mark" style="left:80%"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--gray);font-weight:600"><span>0 clientes</span><span>${arr.length} clientes</span></div><div style="margin-top:14px;font-size:var(--fs-sm);line-height:1.5;color:var(--gray)">👉 Cuida mucho a estos ${n80} clientes. Si pierdes uno, pierdes mucho.</div></div>`;
   html+=`<div class="rep-card"><h3>🏆 Top 10 clientes del año</h3><div class="csub">Los que más te facturaron</div><ol class="rep-ranking">${top10.map((c,i)=>`<li><div class="pos ${i<3?'v':''}">${i+1}</div><div class="nm"><b>${esc(c.name)}</b><small>${esc(c.zona)} · ${c.n} compras</small></div><div class="amt">${pesos(c.imp)}<small>${total?Math.round(c.imp/total*100):0}% del total</small></div></li>`).join('')}</ol></div>`;
@@ -773,13 +797,28 @@ async function loadClientHistory(cod){
   catch(e){STATE.history[cod]=[];if(STATE.fichaCod===cod&&STATE.fichaTab==='hist')renderFichaTab('hist');}
 }
 
-async function getDetalleAll(){
+async function getDetalleAll(onProgress){
   if(STATE.detalle)return STATE.detalle;
   const useAE=(STATE.vendor==='Jose L.'||STATE.vendor==='Celene S.');
   const useLL=(STATE.vendor!=='Jose L.');
+  const sources=[];
+  if(useLL)sources.push(['getDetalle','det_ll','Llanterama']);
+  if(useAE)sources.push(['getDetalleAE','det_ae','Autoeléctrica']);
   const all=[];
-  if(useLL){const c=await cacheGet('det_ll');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getDetalle');await cacheSet('det_ll',{rows,ts:Date.now()});all.push(...rows)}}
-  if(useAE){const c=await cacheGet('det_ae');if(c&&Date.now()-c.ts<24*3600*1000)all.push(...c.rows);else{const rows=await fetchDetallePaged('getDetalleAE');await cacheSet('det_ae',{rows,ts:Date.now()});all.push(...rows)}}
+  for(let i=0;i<sources.length;i++){
+    const [action,ckey,label]=sources[i];
+    const c=await cacheGet(ckey);
+    if(c&&Date.now()-c.ts<24*3600*1000){
+      all.push(...c.rows);
+      if(onProgress)onProgress({src:label,pct:100,phase:`${label} desde memoria`,totalSrc:sources.length,srcIdx:i+1});
+    } else {
+      const rows=await fetchDetallePaged(action,(p)=>{
+        if(onProgress)onProgress({src:label,pct:p.pct,phase:`Descargando ${label}`,totalSrc:sources.length,srcIdx:i+1,loaded:p.loaded,total:p.total});
+      });
+      await cacheSet(ckey,{rows,ts:Date.now()});
+      all.push(...rows);
+    }
+  }
   STATE.detalle=all;return all;
 }
 
@@ -796,22 +835,27 @@ async function fetchGASWithTimeout(action,extra,timeoutMs){
   }catch(e){clearTimeout(t);throw e}
 }
 
-async function fetchDetallePaged(action){
-  const out=[];let start=2;let safety=0;let page=0;
-  const PAGE=10000; // más chico = más confiable en celular
+async function fetchDetallePaged(action,onProgress){
+  const out=[];let start=2;let safety=0;let page=0;let total=0;
+  const PAGE=10000;
   while(safety++<200){
-    page++;showSync(`Cargando historial · página ${page}…`);
+    page++;
     let j=null,lastErr=null;
     for(let retry=0;retry<3;retry++){
       try{j=await fetchGASWithTimeout(action,{startRow:start,pageSize:PAGE},60000);break}
       catch(e){lastErr=e;await new Promise(r=>setTimeout(r,1500*(retry+1)))}
     }
     if(!j){throw new Error('No se pudo cargar: '+(lastErr&&lastErr.message||'conexión'))}
+    total=j.total||total;
     const rows=parseCSV(j.csv);const H=rows[0]||[];
     const iCod=H.indexOf('Codigo'),iDesc=H.indexOf('Descripcion'),iCant=H.indexOf('Cantidad'),iImp=H.indexOf('Importe'),iCli=H.indexOf('Cod de cliente'),iClas=H.indexOf('Clasificacion'),iFact=H.indexOf('Factura'),iFec=H.indexOf('Fecha'),iDct=H.indexOf('Descuento');
     rows.slice(1).forEach(r=>{if(r.length<2)return;out.push({cod:r[iCod],desc_prod:r[iDesc],cant:num(r[iCant]),imp:num(r[iImp]),codcli:String(r[iCli]||'').trim(),clasif:r[iClas],factura:r[iFact],fecha:r[iFec],fechaMs:parseDetFecha(r[iFec]),desc_pct:iDct>=0?num(r[iDct]):0});});
+    const pct=total?Math.min(99,Math.round((j.end-1)/(total-1)*100)):0;
+    if(onProgress)onProgress({page,loaded:out.length,total:Math.max(0,total-1),pct,done:j.done});
+    showSync(`Cargando historial · ${pct}%`);
     if(j.done)break;start=j.end+1;
   }
+  if(onProgress)onProgress({page,loaded:out.length,total:out.length,pct:100,done:true});
   showSync(`Historial cargado · ${out.length.toLocaleString()} registros`);
   return out;
 }
@@ -888,6 +932,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#daymod').addEventListener('click',(e)=>{if(e.target.id==='daymod')$('#daymod').classList.add('hidden')});
   $('#wk-prev').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()-7);renderDia()});
   $('#wk-next').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()+7);renderDia()});
+  $('#mn-prev').addEventListener('click',()=>{if(!STATE.mesViewDate)STATE.mesViewDate=new Date();STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()-1);renderMes()});
+  $('#mn-next').addEventListener('click',()=>{if(!STATE.mesViewDate)return;const t=new Date();if(STATE.mesViewDate.getFullYear()===t.getFullYear()&&STATE.mesViewDate.getMonth()===t.getMonth())return;STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()+1);renderMes()});
   $$('.logout').forEach(b=>b.addEventListener('click',logout));
   const sv=localStorage.getItem('mr_vendor');
   if(sv&&localStorage.getItem('mr_passok')){
