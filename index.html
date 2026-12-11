@@ -375,7 +375,7 @@ input,select,textarea{font:inherit}
     <button class="menu-btn" data-go="dia"><div class="ico b">📅</div><div><div class="t">Mi Día</div><div class="d">Agenda de hoy, mañana y la semana</div></div><div class="arrow">›</div></button>
     <button class="menu-btn" data-go="mes"><div class="ico c">📊</div><div><div class="t">Mi Mes</div><div class="d">Calendario con facturación por día</div></div><div class="arrow">›</div></button>
     <button class="menu-btn" data-go="rep"><div class="ico d">🏆</div><div><div class="t">Reportes</div><div class="d">80/20, ranking de clientes, resumen</div></div><div class="arrow">›</div></button>
-    <button class="menu-btn" data-go="prosp"><div class="ico e">🌱</div><div><div class="t">Prospectos</div><div class="d">Clientes sin código o pendientes por facturar</div></div><div class="arrow">›</div></button>
+    <button class="menu-btn" data-go="prosp"><div class="ico e">🌱</div><div><div class="t">Prospectos y Pendientes</div><div class="d">Pendientes por facturar en Tulancingo + futuros clientes</div></div><div class="arrow">›</div></button>
   </div>
 </div>
 
@@ -407,6 +407,11 @@ input,select,textarea{font:inherit}
     <div class="date" id="hdate">—</div>
     <div class="pill"><b id="hcount">0</b> clientes en ruta</div>
   </div>
+  <div class="filt" id="dia-filt">
+    <button class="chip on" data-dfilt="all">Todos</button>
+    <button class="chip" data-dfilt="act">Ya compraron</button>
+    <button class="chip" data-dfilt="sv">Sin compra</button>
+  </div>
   <div class="dia-list" id="hlist"></div>
 </div>
 
@@ -427,8 +432,12 @@ input,select,textarea{font:inherit}
 </div>
 
 <div id="prosp" class="view">
-  <div class="topbar"><button class="back" data-back>‹</button><div><div class="title">Prospectos</div><div class="vend" id="prv">—</div></div><button class="logout">⋯</button></div>
-  <div class="sect-hdr">Clientes sin código ni facturar<small>futuros clientes · pendientes de dar de alta en el sistema</small></div>
+  <div class="topbar"><button class="back" data-back>‹</button><div><div class="title">Prospectos y Pendientes</div><div class="vend" id="prv">—</div></div><button class="logout">⋯</button></div>
+  <div class="filt">
+    <button class="chip on" data-pfilt="all">Todos</button>
+    <button class="chip" data-pfilt="pend">⏳ Pendientes Tulancingo</button>
+    <button class="chip" data-pfilt="prosp">🌱 Prospectos</button>
+  </div>
   <div id="prosp-list" class="zone-list"></div>
 </div>
 
@@ -499,7 +508,7 @@ function openDB(){return new Promise((res)=>{const r=indexedDB.open(DBN,1);r.onu
 function cacheGet(k){return new Promise((res)=>{try{const tx=IDB.transaction('kv','readonly');const r=tx.objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
 function cacheSet(k,v){return new Promise((res)=>{try{const tx=IDB.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 
-async function fetchGAS(action,extra){const body=JSON.stringify(Object.assign({action},extra||{}));const r=await fetch(SAVE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');return j;}
+async function fetchGAS(action,extra){const body=JSON.stringify(Object.assign({action},extra||{}));const r=await fetch(SAVE_URL,{method:'POST',body,redirect:'follow'});if(!r.ok)throw new Error('HTTP '+r.status);const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){throw new Error('Respuesta inválida: '+txt.slice(0,80))}if(!j.ok)throw new Error(j.error||'Error del Apps Script');return j;}
 async function loadData(force){let cached=null;try{cached=await cacheGet('rdv')}catch(e){}if(cached&&!force){processData(cached.csv);showSync('Cargado desde memoria')}try{showSync('Sincronizando…');const j=await fetchGAS('getdata');await cacheSet('rdv',{csv:j.csv,ts:Date.now()});processData(j.csv);showSync('Datos actualizados');return true;}catch(e){if(!cached)showSync('Sin conexión y sin datos',true);else showSync('Sin conexión, usando lo guardado',true);return false;}}
 function processData(csv){const rows=parseCSV(csv);STATE.H=rows[0]||[];STATE.rows=rows.slice(1).filter(r=>r.length>1);buildVendorView();}
 
@@ -544,35 +553,54 @@ function buildVendorView(){
 
 function renderProspectos(){
   $('#prv').textContent=STATE.vendor;
-  const list=(STATE.prospects||[]).slice().sort((a,b)=>a.cli.localeCompare(b.cli));
-  if(!list.length){$('#prosp-list').innerHTML='<div class="empty"><div class="e-ico">🌱</div><div class="e-tt">Sin prospectos</div><div class="e-sb">No hay clientes pendientes de dar de alta en tu hoja del Sheet.</div></div>';return}
-  // Group by zone
-  const byZ={};list.forEach(p=>{(byZ[p.zona]=byZ[p.zona]||[]).push(p)});
-  const zones=Object.keys(byZ).sort((a,b)=>byZ[b].length-byZ[a].length);
-  let html=`<div class="rep-card" style="margin:6px 14px 14px"><div style="display:flex;align-items:center;gap:12px"><div style="font-size:36px">🌱</div><div style="flex:1"><div style="font-size:12px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px">Prospectos totales</div><div style="font-size:30px;font-weight:800;color:var(--navy);line-height:1">${list.length}</div><div style="font-size:12px;color:var(--gray);font-weight:600;margin-top:2px">pendientes de dar de alta</div></div></div></div>`;
-  zones.forEach(z=>{
-    const arr=byZ[z];const col=zColor(z);
-    html+=`<div class="zone-card"><div class="zone-head" style="color:${col}"><div class="zone-dot" style="background:${col};color:${col}"></div><div class="nm" style="color:var(--ink)">${esc(z)}<div class="meta">${arr.length} ${arr.length===1?'prospecto':'prospectos'}</div></div><div class="caret">▾</div></div><div class="zone-body open">`;
-    arr.forEach(p=>{
-      const tel=p.tel?p.tel.replace(/[^0-9]/g,''):'';
-      const waze=(p.lat&&p.lon)?`https://waze.com/ul?ll=${p.lat},${p.lon}&navigate=yes`:'';
-      const ptLabel=p.raw.toLowerCase()==='pte'||p.raw.toLowerCase()==='pendiente'?'<span style="display:inline-block;background:var(--amber-l);color:#92400E;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:5px">⏳ PENDIENTE</span>':'<span style="display:inline-block;background:var(--blue-l);color:#1E40AF;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:5px">SIN CÓDIGO</span>';
-      const telH=tel?`<a href="tel:${tel}" class="d-ico" style="background:var(--gray-xl);color:var(--ink)">📞</a><a href="https://wa.me/52${tel}" class="d-ico wa">💬</a>`:'';
-      const mapH=waze?`<a href="${waze}" target="_blank" class="d-ico">🧭</a>`:'';
-      html+=`<div style="padding:14px 16px;border-bottom:1px solid var(--gray-xl)">
-        <div style="display:flex;align-items:start;gap:10px">
-          <div class="ava b" style="width:40px;height:40px;font-size:16px">🌱</div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:var(--fs-md);color:var(--ink);line-height:1.3">${esc(p.cli)}${ptLabel}</div>
-            <div style="font-size:12px;color:var(--gray);font-weight:500;margin-top:3px">${esc(p.giro||'Sin giro')}${p.tipo?' · '+esc(p.tipo):''}</div>
-            ${p.dir?`<div style="font-size:11px;color:var(--gray);margin-top:3px">📍 ${esc(p.dir)}</div>`:''}
-            ${(telH||mapH)?`<div style="display:flex;gap:6px;margin-top:10px">${telH}${mapH}</div>`:''}
+  const all=(STATE.prospects||[]);
+  const pendientes=all.filter(p=>{const r=(p.raw||'').toLowerCase();return r==='pte'||r==='pendiente'});
+  const prospectos=all.filter(p=>!p.raw||!(p.raw.toLowerCase()==='pte'||p.raw.toLowerCase()==='pendiente'));
+  const f=STATE.prospFilter||'all';
+  let html='';
+  // Summary tiles
+  html+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px">
+    <div class="rep-card" style="margin:0;padding:14px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase">⏳ Pendientes Tulancingo</div><div style="font-size:26px;font-weight:800;color:#92400E;line-height:1;margin-top:4px">${pendientes.length}</div><div style="font-size:11px;color:var(--gray);font-weight:600;margin-top:3px">por facturar bajo código</div></div>
+    <div class="rep-card" style="margin:0;padding:14px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase">🌱 Prospectos</div><div style="font-size:26px;font-weight:800;color:#0369A1;line-height:1;margin-top:4px">${prospectos.length}</div><div style="font-size:11px;color:var(--gray);font-weight:600;margin-top:3px">sin código de cliente</div></div>
+  </div>`;
+  function renderSection(title,subtitle,headColor,iconEmoji,badge,arr){
+    if(!arr.length)return '';
+    const byZ={};arr.forEach(p=>{(byZ[p.zona]=byZ[p.zona]||[]).push(p)});
+    const zones=Object.keys(byZ).sort((a,b)=>byZ[b].length-byZ[a].length);
+    let h=`<div class="sect-hdr" style="background:${headColor};padding:14px 16px;border-radius:10px;margin:0 14px 10px;color:#fff"><span style="font-size:20px;margin-right:6px">${iconEmoji}</span>${title}<small style="color:rgba(255,255,255,.85)">${subtitle}</small></div>`;
+    zones.forEach(z=>{
+      const za=byZ[z];const col=zColor(z);
+      h+=`<div class="zone-card"><div class="zone-head" style="color:${col}"><div class="zone-dot" style="background:${col};color:${col}"></div><div class="nm" style="color:var(--ink)">${esc(z)}<div class="meta">${za.length} ${za.length===1?'cliente':'clientes'}</div></div><div class="caret">▾</div></div><div class="zone-body open">`;
+      za.forEach(p=>{
+        const tel=p.tel?p.tel.replace(/[^0-9]/g,''):'';
+        const waze=(p.lat&&p.lon)?`https://waze.com/ul?ll=${p.lat},${p.lon}&navigate=yes`:'';
+        const telH=tel?`<a href="tel:${tel}" class="d-ico" style="background:var(--gray-xl);color:var(--ink)">📞</a><a href="https://wa.me/52${tel}" class="d-ico wa">💬</a>`:'';
+        const mapH=waze?`<a href="${waze}" target="_blank" class="d-ico">🧭</a>`:'';
+        h+=`<div style="padding:14px 16px;border-bottom:1px solid var(--gray-xl)">
+          <div style="display:flex;align-items:start;gap:10px">
+            <div class="ava b" style="width:40px;height:40px;font-size:16px">${iconEmoji}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:var(--fs-md);color:var(--ink);line-height:1.3">${esc(p.cli)}${badge}</div>
+              <div style="font-size:12px;color:var(--gray);font-weight:500;margin-top:3px">${esc(p.giro||'Sin giro')}${p.tipo?' · '+esc(p.tipo):''}</div>
+              ${p.dir?`<div style="font-size:11px;color:var(--gray);margin-top:3px">📍 ${esc(p.dir)}</div>`:''}
+              ${(telH||mapH)?`<div style="display:flex;gap:6px;margin-top:10px">${telH}${mapH}</div>`:''}
+            </div>
           </div>
-        </div>
-      </div>`;
+        </div>`;
+      });
+      h+='</div></div>';
     });
-    html+='</div></div>';
-  });
+    return h;
+  }
+  if(f==='all'||f==='pend'){
+    html+=renderSection('Pendientes por facturar en Tulancingo','clientes de Autoeléctrica que están transicionando','#D97706','⏳','<span style="display:inline-block;background:var(--amber-l);color:#92400E;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:5px">PENDIENTE</span>',pendientes);
+  }
+  if(f==='all'||f==='prosp'){
+    html+=renderSection('Prospectos','clientes futuros sin código asignado todavía','#0369A1','🌱','<span style="display:inline-block;background:var(--blue-l);color:#1E40AF;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:5px">SIN CÓDIGO</span>',prospectos);
+  }
+  if(!pendientes.length&&!prospectos.length){
+    html+='<div class="empty"><div class="e-ico">✨</div><div class="e-tt">Todo al día</div><div class="e-sb">No tienes pendientes ni prospectos en tu hoja.</div></div>';
+  }
   $('#prosp-list').innerHTML=html;
   $$('#prosp-list .zone-head').forEach(el=>el.addEventListener('click',()=>{el.classList.toggle('open');el.nextElementSibling.classList.toggle('open')}));
 }
@@ -708,15 +736,28 @@ function renderDia(){
   $('#hdow').textContent=dowKey;
   $('#hdate').textContent=sel.getDate()+' de '+MES_ES[sel.getMonth()].toLowerCase()+' '+sel.getFullYear();
   if(dowKey==='DOMINGO'){$('#hcount').textContent='0';$('#hlist').innerHTML='<div class="empty"><div class="e-ico">🏖️</div><div class="e-tt">Día libre</div><div class="e-sb">Los domingos no hay ruta.</div></div>';return}
-  const cs=Object.values(STATE.byClient).filter(c=>c.dias[dowKey]||c.dias.ESPORADICO);
+  let cs=Object.values(STATE.byClient).filter(c=>c.dias[dowKey]||c.dias.ESPORADICO);
+  // Merge clients with near-identical names (sorted tokens match)
+  cs=mergeDupes(cs);
   cs.forEach(c=>{let urg=0;if((c.oT+c.oF+c.oL+c.oM+c.oLL)>0&&c.rFact===0)urg=3;else if(c.oT>0&&c.rT<c.oT*0.3)urg=Math.max(urg,2);else if(c.rFact>0)urg=1;c._urg=urg;});
   cs.sort((a,b)=>b._urg-a._urg||(b.oT+b.oF+b.oL+b.oM+b.oLL)-(a.oT+a.oF+a.oL+a.oM+a.oLL));
+  // Compra/sin-compra filter
+  const dfilt=STATE.diaFilter||'all';
+  if(dfilt==='act')cs=cs.filter(c=>c.rFact>0);
+  else if(dfilt==='sv')cs=cs.filter(c=>c.rFact===0);
+  // Zone filter
+  if(STATE.diaZone)cs=cs.filter(c=>c.zona===STATE.diaZone);
   $('#hcount').textContent=cs.length;
-  if(!cs.length){$('#hlist').innerHTML='<div class="empty"><div class="e-ico">🧘</div><div class="e-tt">Sin clientes</div><div class="e-sb">No hay visitas para este día.</div></div>';return}
-  // Zonas del día
-  const byZ={};cs.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
-  const zoneBadges=Object.entries(byZ).sort((a,b)=>b[1].length-a[1].length).map(([z,arr])=>`<span style="display:inline-block;background:${zColor(z)};color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;margin-right:6px;margin-bottom:6px">${esc(z)} · ${arr.length}</span>`).join('');
-  let html=`<div style="padding:4px 14px 10px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Zonas de reparto hoy</div>${zoneBadges}</div>`;
+  if(!cs.length){$('#hlist').innerHTML='<div class="empty"><div class="e-ico">🧘</div><div class="e-tt">Sin clientes</div><div class="e-sb">No hay visitas para este filtro.</div></div>';return}
+  // Zonas del día (chips clickeables)
+  const allToday=mergeDupes(Object.values(STATE.byClient).filter(c=>c.dias[dowKey]||c.dias.ESPORADICO));
+  const byZ={};allToday.forEach(c=>{(byZ[c.zona]=byZ[c.zona]||[]).push(c)});
+  const zoneChips=Object.entries(byZ).sort((a,b)=>b[1].length-a[1].length).map(([z,arr])=>{
+    const on=STATE.diaZone===z;
+    return `<button data-dzone="${esc(z)}" style="display:inline-block;background:${on?zColor(z):'#fff'};color:${on?'#fff':zColor(z)};border:2px solid ${zColor(z)};font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;margin-right:6px;margin-bottom:6px;cursor:pointer">${esc(z)} · ${arr.length}</button>`;
+  }).join('');
+  const clearBtn=STATE.diaZone?`<button data-dzone="" style="display:inline-block;background:var(--gray-xl);color:var(--gray);border:0;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;margin-right:6px;margin-bottom:6px;cursor:pointer">✕ Quitar filtro</button>`:'';
+  let html=`<div style="padding:4px 14px 10px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Zonas de reparto · toca para filtrar</div>${zoneChips}${clearBtn}</div>`;
   // Tabla compacta
   html+=`<div class="d-table">
     <div class="d-head"><div class="dh-c">Cliente</div><div class="dh-s">Obj/Real</div><div class="dh-s">%</div><div class="dh-i">Facturado</div><div class="dh-a">Contacto</div></div>`;
@@ -740,6 +781,50 @@ function renderDia(){
   html+='</div>';
   $('#hlist').innerHTML=html;
   $$('#hlist .d-row').forEach(el=>el.addEventListener('click',(e)=>{if(e.target.closest('a'))return;openFicha(el.dataset.cod)}));
+  $$('#hlist [data-dzone]').forEach(el=>el.addEventListener('click',()=>{STATE.diaZone=el.dataset.dzone||null;renderDia()}));
+}
+
+// Normaliza y ordena tokens para detectar nombres equivalentes
+function nameKey(s){
+  if(!s)return '';
+  const noAcc=s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+  const tokens=noAcc.replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(Boolean).filter(t=>t.length>1);
+  return tokens.sort().join(' ');
+}
+function mergeDupes(cs){
+  const groups={};
+  cs.forEach(c=>{
+    const k=nameKey(c.cli);
+    if(!k){groups['#'+c.cod]=[c];return}
+    (groups[k]=groups[k]||[]).push(c);
+  });
+  const out=[];
+  Object.values(groups).forEach(arr=>{
+    if(arr.length===1){out.push(arr[0]);return}
+    // Merge: pick first as base, sum values across all
+    const base=Object.assign({},arr[0]);
+    base._merged=arr.length;
+    base._codes=arr.map(c=>c.cod);
+    base.cod=arr[0].cod;
+    base.rT=arr.reduce((s,c)=>s+c.rT,0);
+    base.rF=arr.reduce((s,c)=>s+c.rF,0);
+    base.rL=arr.reduce((s,c)=>s+c.rL,0);
+    base.rM=arr.reduce((s,c)=>s+c.rM,0);
+    base.rLL=arr.reduce((s,c)=>s+c.rLL,0);
+    base.rFact=arr.reduce((s,c)=>s+c.rFact,0);
+    base.oT=arr.reduce((s,c)=>s+c.oT,0);
+    base.oF=arr.reduce((s,c)=>s+c.oF,0);
+    base.oL=arr.reduce((s,c)=>s+c.oL,0);
+    base.oM=arr.reduce((s,c)=>s+c.oM,0);
+    base.oLL=arr.reduce((s,c)=>s+c.oLL,0);
+    // Keep best coord / tel / dir
+    arr.forEach(c=>{if(!base.lat&&c.lat)base.lat=c.lat;if(!base.lon&&c.lon)base.lon=c.lon;if(!base.tel&&c.tel)base.tel=c.tel;if(!base.dir&&c.dir)base.dir=c.dir;});
+    // Merge dias
+    base.dias=Object.assign({},arr[0].dias);
+    arr.slice(1).forEach(c=>{Object.keys(c.dias).forEach(k=>{if(c.dias[k])base.dias[k]=true})});
+    out.push(base);
+  });
+  return out;
 }
 
 async function renderMes(){
@@ -992,13 +1077,14 @@ async function fetchGASWithTimeout(action,extra,timeoutMs){
   const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeoutMs||90000);
   try{
     const body=JSON.stringify(Object.assign({action},extra||{}));
-    const r=await fetch(SAVE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body,signal:ctl.signal});
+    const r=await fetch(SAVE_URL,{method:'POST',body,signal:ctl.signal,redirect:'follow'});
     clearTimeout(t);
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();
-    if(!j.ok)throw new Error(j.error||'Error');
+    if(!r.ok)throw new Error('HTTP '+r.status+' '+r.statusText);
+    const txt=await r.text();
+    let j;try{j=JSON.parse(txt)}catch(e){throw new Error('El Apps Script no devolvió JSON: '+txt.slice(0,100))}
+    if(!j.ok)throw new Error(j.error||'Apps Script sin ok');
     return j;
-  }catch(e){clearTimeout(t);throw e}
+  }catch(e){clearTimeout(t);if(e.name==='AbortError')throw new Error('Tiempo de espera agotado (60s)');throw e}
 }
 
 async function fetchDetallePaged(action,onProgress){
@@ -1082,7 +1168,10 @@ function preloadDetalle(){
   getDetalleAll((p)=>{showBgLoader(p.phase,p.pct)}).then(()=>{
     showBgLoader('Datos listos',100);setTimeout(hideBgLoader,1500);
   }).catch(e=>{
-    showBgLoader('Error al cargar datos del año. Toca para reintentar',-1,true);
+    const msg=(e&&e.message||'Error').slice(0,120);
+    STATE.lastDetErr=msg;
+    showBgLoader('⚠ '+msg+' · Toca para reintentar',-1,true);
+    PRELOAD_STARTED=false;
   });
 }
 function showBgLoader(txt,pct,isErr){
@@ -1128,6 +1217,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#daymod').addEventListener('click',(e)=>{if(e.target.id==='daymod')$('#daymod').classList.add('hidden')});
   $('#wk-prev').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()-7);renderDia()});
   $('#wk-next').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()+7);renderDia()});
+  $$('[data-dfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.diaFilter=c.dataset.dfilt;$$('[data-dfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderDia()}));
+  $$('[data-pfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.prospFilter=c.dataset.pfilt;$$('[data-pfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderProspectos()}));
   $('#mn-prev').addEventListener('click',()=>{if(!STATE.mesViewDate)STATE.mesViewDate=new Date();STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()-1);renderMes()});
   $('#mn-next').addEventListener('click',()=>{if(!STATE.mesViewDate)return;const t=new Date();if(STATE.mesViewDate.getFullYear()===t.getFullYear()&&STATE.mesViewDate.getMonth()===t.getMonth())return;STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()+1);renderMes()});
   $$('.logout').forEach(b=>b.addEventListener('click',logout));
