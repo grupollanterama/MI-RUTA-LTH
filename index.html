@@ -543,15 +543,21 @@ let g=0;while(Math.abs(n)>180&&g++<12)n=n/10;return n;}
 function parseDetFecha(s){
   if(!s)return 0;
   const s0=String(s).trim();
+  if(!s0)return 0;
   // ISO YYYY-MM-DD (Apps Script convierte fechas reales a este formato)
   let m=s0.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if(m)return new Date(+m[1],+m[2]-1,+m[3]).getTime();
   // Texto d/mmm/yy (formato "2/dic/26")
-  m=s0.match(/(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);
+  m=s0.match(/^(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);
   if(m){const d=+m[1];const mo=MESES_ES_SHORT[m[2].toLowerCase()]||0;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
   // DD/MM/YYYY o DD/MM/YY
   m=s0.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if(m){const d=+m[1];const mo=+m[2]-1;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
+  // Formato nativo JS: "Thu Jan 02 2025 00:00:00 GMT-0600 (hora estándar central)"
+  // Limpiamos la parte en español entre paréntesis para que new Date() lo parsee bien
+  const clean=s0.replace(/\s*\([^)]*\)\s*$/,'').trim();
+  const t=Date.parse(clean);
+  if(!isNaN(t))return t;
   return 0;
 }
 function showSync(msg,isErr){const c=$('#sync');const t=$('#synctxt');t.textContent=msg;c.classList.toggle('err',!!isErr);c.classList.add('show');clearTimeout(showSync._t);showSync._t=setTimeout(()=>c.classList.remove('show'),3500);}
@@ -1112,14 +1118,36 @@ function renderFichaTab(tab){
     let last=null,lastMs=0;
     if(STATE.detalle){const nc=normCode(c.cod);STATE.detalle.forEach(r=>{if(normCode(r.codcli)===nc&&r.fechaMs>lastMs){lastMs=r.fechaMs;last=r}});}
     if(last)html+=`<div class="fblock"><h4>Última compra</h4><div class="flastbuy"><div class="d">${esc(last.fecha)} · Factura ${esc(last.factura||'')}</div><div class="p">${esc(last.desc_prod)}</div><div class="n"><small>${last.cant} u.</small><b>${pesos(last.imp)}</b></div></div></div>`;
+    // Historial anual del cliente — desempeño mes a mes del año en curso
     if(STATE.detalle){
       const nc=normCode(c.cod);const myRows=STATE.detalle.filter(r=>normCode(r.codcli)===nc);
-      if(myRows.length){
-        const avg=myRows.reduce((s,r)=>s+(r.desc_pct||0),0)/myRows.length;
-        html+=`<div class="fblock"><h4>Descuento promedio otorgado (año)</h4><div style="font-size:28px;font-weight:800;color:var(--navy)">${avg.toFixed(1)}%</div><div style="font-size:12px;color:var(--gray);font-weight:600;margin-top:2px">en ${myRows.length} partidas facturadas</div></div>`;
+      const curY=new Date().getFullYear();
+      const byM=new Array(12).fill(0).map(()=>({imp:0,n:0}));
+      myRows.forEach(r=>{if(!r.fechaMs)return;const d=new Date(r.fechaMs);if(d.getFullYear()===curY){byM[d.getMonth()].imp+=r.imp;byM[d.getMonth()].n++;}});
+      const totYear=byM.reduce((s,m)=>s+m.imp,0);
+      const maxImp=Math.max(1,...byM.map(m=>m.imp));
+      const MESS=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+      const today=new Date();const curMonth=today.getFullYear()===curY?today.getMonth():11;
+      let bars='';
+      for(let i=0;i<=curMonth;i++){
+        const m=byM[i];const h=m.imp>0?Math.max(4,Math.round(m.imp/maxImp*100)):2;
+        const col=m.imp>0?'var(--green)':'var(--gray-l)';
+        bars+=`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px">
+          <div style="font-size:9px;color:var(--gray);font-weight:600;line-height:1">${m.imp>0?pesosShort(m.imp):''}</div>
+          <div style="width:100%;height:60px;display:flex;align-items:flex-end;padding:0 2px"><div style="width:100%;height:${h}%;background:${col};border-radius:3px 3px 0 0"></div></div>
+          <div style="font-size:9px;font-weight:700;color:var(--ink)">${MESS[i]}</div>
+        </div>`;
       }
+      html+=`<div class="fblock"><h4>Historial de venta ${curY}</h4>
+        <div style="background:var(--gray-xl);border-radius:12px;padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase">Año acumulado</div><div style="font-size:22px;font-weight:800;color:var(--navy)">${pesos(totYear)}</div></div>
+            <div style="text-align:right"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase">Compras</div><div style="font-size:22px;font-weight:800;color:var(--navy)">${myRows.filter(r=>r.fechaMs&&new Date(r.fechaMs).getFullYear()===curY).length}</div></div>
+          </div>
+          <div style="display:flex;gap:2px;align-items:flex-end;background:#fff;border-radius:8px;padding:8px 6px">${bars}</div>
+        </div>
+      </div>`;
     }
-    html+=`<div class="fblock"><h4>Facturación del mes</h4><div class="frow"><span>Total facturado</span><b>${pesos(c.rFact)}</b></div><div class="frow"><span>Objetivo acumuladores</span><b>${c.oT} u.</b></div><div class="frow"><span>Real acumuladores</span><b>${c.rT} u.</b></div></div>`;
     const dias=Object.entries(c.dias).filter(([,v])=>v).map(([k])=>k.charAt(0)+k.slice(1).toLowerCase());
     html+=`<div class="fblock"><h4>Días de visita</h4><div style="font-size:var(--fs-sm);font-weight:600">${dias.length?dias.join(' · '):'(sin días marcados)'}</div></div>`;
     if(c.dir)html+=`<div class="fblock"><h4>Dirección</h4><div style="font-size:var(--fs-sm)">${esc(c.dir)}</div></div>`;
@@ -1170,8 +1198,8 @@ async function getDetalleAll(onProgress){
   const useAE=(STATE.vendor==='Jose L.'||STATE.vendor==='Celene S.');
   const useLL=(STATE.vendor!=='Jose L.');
   const sources=[];
-  if(useLL)sources.push(['getDetalle','det_ll_v3','Llanterama']);
-  if(useAE)sources.push(['getDetalleAE','det_ae_v3','Autoeléctrica']);
+  if(useLL)sources.push(['getDetalle','det_ll_v4','Llanterama']);
+  if(useAE)sources.push(['getDetalleAE','det_ae_v4','Autoeléctrica']);
   DETA_PROMISE=(async()=>{
     const all=[];
     for(let i=0;i<sources.length;i++){
