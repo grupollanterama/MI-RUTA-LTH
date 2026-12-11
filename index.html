@@ -223,6 +223,27 @@ input,select,textarea{font:inherit}
 .dp-cell .dp-lab{font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase}
 .dp-cell .dp-nums{font-size:12px;font-weight:800;color:var(--ink);margin-top:2px;font-variant-numeric:tabular-nums}
 .dp-cell .dp-pct{font-size:11px;font-weight:800;margin-top:1px}
+/* Mi Día tabla real */
+.dx-wrap{overflow-x:auto;margin:0 0 100px;background:#fff;-webkit-overflow-scrolling:touch}
+.dx-tbl{width:100%;border-collapse:collapse;font-size:12px;min-width:620px}
+.dx-tbl thead th{background:var(--navy);color:#fff;font-weight:800;text-transform:uppercase;font-size:10px;letter-spacing:.3px;padding:10px 4px;text-align:center;position:sticky;top:0;z-index:5;white-space:nowrap}
+.dx-tbl th.dx-h-cli{text-align:left;padding-left:12px;min-width:150px}
+.dx-tbl td{padding:8px 4px;border-bottom:1px solid var(--gray-xl);text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
+.dx-tbl tr{cursor:pointer}
+.dx-tbl tr:active{background:#F7F9FD !important}
+.dx-tbl tr.dx-hot td{border-left:3px solid var(--red)}
+.dx-tbl tr.dx-hot td:first-child{border-left:3px solid var(--red)}
+.dx-tbl tr.dx-warm td:first-child{border-left:3px solid var(--amber)}
+.dx-tbl tr.dx-done td:first-child{border-left:3px solid var(--green)}
+.dx-c-cli{text-align:left !important;padding-left:12px !important;min-width:150px;max-width:180px}
+.dx-c-cli .dx-nm{font-weight:700;color:var(--ink);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.dx-c-cli .dx-sub{font-size:10px;color:var(--gray);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;margin-top:2px}
+.dx-nums{font-size:12px;font-weight:700;color:var(--ink)}
+.dx-pct{font-size:11px;font-weight:800;margin-left:2px}
+.dx-dash{color:var(--gray);font-size:14px}
+.dx-fact{font-weight:800;color:var(--ink);font-size:12px}
+.dx-wa-cell{padding:0 !important}
+.dx-wa{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;border-radius:8px;background:#D1FAE5;text-decoration:none;font-size:14px}
 
 /* MES CAL */
 .cal{background:#fff;margin:14px;border-radius:16px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
@@ -393,6 +414,7 @@ input,select,textarea{font:inherit}
       <div class="stat"><div class="k">LTH</div><div class="v" id="s-lth">—</div><div class="sub">cumplido</div></div>
     </div>
   </div>
+  <div style="text-align:center;margin:-10px 0 14px"><button id="btn-reload" style="background:var(--gray-xl);color:var(--gray);padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600">↻ Actualizar app y datos</button></div>
   <div class="menu">
     <button class="menu-btn" data-go="ruta"><div class="ico a">🗺️</div><div><div class="t">Mi Ruta</div><div class="d">Mapa, zonas y toda tu cartera</div></div><div class="arrow">›</div></button>
     <button class="menu-btn" data-go="dia"><div class="ico b">📅</div><div><div class="t">Mi Día</div><div class="d">Agenda de hoy, mañana y la semana</div></div><div class="arrow">›</div></button>
@@ -812,37 +834,38 @@ function renderDia(){
     <div class="dia-sum">
       ${sums.map(s=>{const col=s.o===0?'var(--gray)':(s.p>=100?'var(--green)':(s.p>=70?'var(--amber)':'var(--red)'));const bg=s.o===0?'var(--gray-xl)':(s.p>=100?'var(--green-l)':(s.p>=70?'var(--amber-l)':'var(--red-l)'));return `<div class="dia-sum-cell" style="background:${bg}"><div class="ds-lab">${s.lab}</div><div class="ds-nums">${s.r}<span style="color:var(--gray);font-weight:600">/${s.o}</span></div><div class="ds-pct" style="color:${col}">${s.o>0?s.p+'%':'—'}</div></div>`}).join('')}
     </div></div>`;
-  // Tabla con fila principal + sub-fila de líneas
-  html+=`<div class="d-table">
-    <div class="d-head"><div class="dh-c">Cliente</div><div class="dh-i">Facturado</div><div class="dh-a">Contacto</div></div>`;
-  function pillCell(lab,o,r){
-    if(o===0&&r===0)return `<div class="dp-cell"><div class="dp-lab">${lab}</div><div class="dp-nums">—</div><div class="dp-pct">—</div></div>`;
+  // Tabla real con scroll horizontal + encabezado sticky
+  html+=`<div class="dx-wrap"><table class="dx-tbl">
+    <thead><tr>
+      <th class="dx-h-cli">Cliente</th>
+      <th>Acum</th><th>Lub</th><th>Moto</th><th>Filtro</th><th>Llanta</th>
+      <th>Facturado</th><th>💬</th>
+    </tr></thead><tbody>`;
+  function cell(o,r){
+    if(o===0&&r===0)return '<td><span class="dx-dash">—</span></td>';
     const pct=o>0?Math.round(r/o*100):(r>0?100:0);
     const col=o===0?'var(--gray)':(pct>=100?'var(--green)':(pct>=70?'var(--amber)':'var(--red)'));
-    const bg=o===0?'var(--gray-xl)':(pct>=100?'var(--green-l)':(pct>=70?'var(--amber-l)':'var(--red-l)'));
-    return `<div class="dp-cell" style="background:${bg}"><div class="dp-lab">${lab}</div><div class="dp-nums">${r}/${o}</div><div class="dp-pct" style="color:${col}">${o>0?pct+'%':'—'}</div></div>`;
+    const bg=o===0?'transparent':(pct>=100?'var(--green-l)':(pct>=70?'var(--amber-l)':'var(--red-l)'));
+    return `<td style="background:${bg}"><span class="dx-nums">${r}/${o}</span> <span class="dx-pct" style="color:${col}">${o>0?pct+'%':'—'}</span></td>`;
   }
   cs.forEach((c,i)=>{
     const vt=compraEsteMes(c.cod);
     const tel=c.tel?c.tel.replace(/[^0-9]/g,''):'';
-    const telH=tel?`<a href="tel:${tel}" class="d-ico" title="Llamar">📞</a><a href="https://wa.me/52${tel}" class="d-ico wa" title="WhatsApp">💬</a>`:'<span class="d-noa">—</span>';
-    const rowCls=['d-row2'];if(vt)rowCls.push('done');else if(c._urg===3)rowCls.push('hot');else if(c._urg===2)rowCls.push('warm');
-    const hot=c._urg===3&&!vt?'<span class="d-fire">🔥</span>':'';
-    const mergedTag=c._merged?`<span style="display:inline-block;background:var(--blue-l);color:var(--blue);font-size:9px;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:5px">${c._merged} JUNTOS</span>`:'';
-    html+=`<div class="${rowCls.join(' ')}" data-cod="${esc(c.cod)}">
-      <div class="d-head-row">
-        <div class="dh-c"><div class="d-nm">${hot}${esc(c.cli)}${mergedTag}</div><div class="d-sub">${esc(c.zona)} · ${esc(c.giro||'—')}</div></div>
-        <div class="dh-i">${pesos(c.rFact)}</div>
-        <div class="dh-a">${telH}</div>
-      </div>
-      <div class="dp-grid">
-        ${pillCell('Acum',c.oT,c.rT)}${pillCell('Lub',c.oL,c.rL)}${pillCell('Moto',c.oM,c.rM)}${pillCell('Filtro',c.oF,c.rF)}${pillCell('Llanta',c.oLL,c.rLL)}
-      </div>
-    </div>`;
+    const waH=tel?`<a href="https://wa.me/52${tel}" class="dx-wa" title="WhatsApp">💬</a>`:'<span style="color:var(--gray);font-size:11px">—</span>';
+    const rowCls=[];if(vt)rowCls.push('dx-done');else if(c._urg===3)rowCls.push('dx-hot');else if(c._urg===2)rowCls.push('dx-warm');
+    const hot=c._urg===3&&!vt?'🔥 ':'';
+    const mergedTag=c._merged?` <span style="color:var(--blue);font-size:9px;font-weight:800">[${c._merged}]</span>`:'';
+    const telIco=tel?`<a href="tel:${tel}" style="color:var(--navy);text-decoration:none;font-size:10px">📞</a> `:'';
+    html+=`<tr class="${rowCls.join(' ')}" data-cod="${esc(c.cod)}">
+      <td class="dx-c-cli"><div class="dx-nm">${hot}${esc(c.cli)}${mergedTag}</div><div class="dx-sub">${telIco}${esc(c.zona)}</div></td>
+      ${cell(c.oT,c.rT)}${cell(c.oL,c.rL)}${cell(c.oM,c.rM)}${cell(c.oF,c.rF)}${cell(c.oLL,c.rLL)}
+      <td class="dx-fact">${pesos(c.rFact)}</td>
+      <td class="dx-wa-cell">${waH}</td>
+    </tr>`;
   });
-  html+='</div>';
+  html+='</tbody></table></div>';
   $('#hlist').innerHTML=html;
-  $$('#hlist .d-row2').forEach(el=>el.addEventListener('click',(e)=>{if(e.target.closest('a'))return;openFicha(el.dataset.cod)}));
+  $$('#hlist tr[data-cod]').forEach(el=>el.addEventListener('click',(e)=>{if(e.target.closest('a'))return;openFicha(el.dataset.cod)}));
   $$('#hlist [data-dzone]').forEach(el=>el.addEventListener('click',()=>{STATE.diaZone=el.dataset.dzone||null;renderDia()}));
 }
 
@@ -936,9 +959,25 @@ async function renderMes(){
   html+='</div><div class="cal-legend"><div class="lg"><div class="sw" style="background:var(--green)"></div>Facturaste alto</div><div class="lg"><div class="sw" style="background:var(--green-l)"></div>Facturaste</div><div class="lg"><div class="sw" style="background:var(--amber-l)"></div>Día sin venta</div><div class="lg"><div class="sw" style="background:var(--gray-xl)"></div>Pendiente</div></div>';
   const detCount=(STATE.detalle||[]).length;
   if(Object.keys(byDay).length===0){
-    const msg=detErr?'No pudimos cargar el detalle de ventas. Checa tu conexión y vuelve a entrar.':`Aún no vemos facturación diaria de ${MES_ES[M].toLowerCase()} ${Y}. Puede que el detalle de ventas todavía no se haya sincronizado al Sheet, o que el periodo elegido no tenga ventas.`;
+    const msg=detErr?'No pudimos cargar el detalle de ventas. Checa tu conexión y vuelve a entrar.':`Aún no vemos facturación diaria de ${MES_ES[M].toLowerCase()} ${Y}.`;
     html+=`<div style="margin-top:14px;padding:14px;background:var(--amber-l);border-radius:12px;font-size:var(--fs-sm);color:#92400E;font-weight:600">⚠️ ${msg}</div>`;
-    html+=`<div style="margin-top:10px;font-size:11px;color:var(--gray);text-align:center">Diagnóstico: ${detCount.toLocaleString()} registros totales descargados del detalle.</div>`;
+    // Diagnóstico detallado: ver qué fechas hay realmente en el detalle
+    const byYM={};const noFecha={count:0,samples:[]};const myCodeSet=new Set(Object.keys(STATE.byClient).map(k=>normCode(k)));let matchMyCount=0;
+    (STATE.detalle||[]).forEach(r=>{
+      if(!r.fechaMs){noFecha.count++;if(noFecha.samples.length<3)noFecha.samples.push(r.fecha);return}
+      const d=new Date(r.fechaMs);const ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      byYM[ym]=(byYM[ym]||0)+1;
+      if(myCodeSet.has(normCode(r.codcli)))matchMyCount++;
+    });
+    const ymList=Object.keys(byYM).sort().slice(-6);
+    html+=`<div style="margin-top:14px;padding:12px;background:#fff;border:1px solid var(--gray-l);border-radius:10px;font-size:11px;color:var(--gray);text-align:left;line-height:1.6">
+      <b style="color:var(--ink)">Diagnóstico:</b><br>
+      • Registros descargados: <b>${detCount.toLocaleString()}</b><br>
+      • Registros de tus clientes: <b>${matchMyCount.toLocaleString()}</b> de ${Object.keys(STATE.byClient).length} clientes en cartera<br>
+      • Fechas no parseadas: <b>${noFecha.count}</b>${noFecha.samples.length?' (ej: '+noFecha.samples.map(f=>'"'+f+'"').join(', ')+')':''}<br>
+      • Últimos meses con datos:<br>
+      ${ymList.map(ym=>`&nbsp;&nbsp;&nbsp;&nbsp;${ym}: ${byYM[ym].toLocaleString()} compras`).join('<br>')}
+    </div>`;
   }
   $('#cal').innerHTML=html;
   $$('#cal .cal-day[data-d]').forEach(el=>el.addEventListener('click',()=>openDayDetail(+el.dataset.d,byDay[+el.dataset.d])));
@@ -1309,6 +1348,18 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#mn-prev').addEventListener('click',()=>{if(!STATE.mesViewDate)STATE.mesViewDate=new Date();STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()-1);renderMes()});
   $('#mn-next').addEventListener('click',()=>{if(!STATE.mesViewDate)return;const t=new Date();if(STATE.mesViewDate.getFullYear()===t.getFullYear()&&STATE.mesViewDate.getMonth()===t.getMonth())return;STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()+1);renderMes()});
   $$('.logout').forEach(b=>b.addEventListener('click',logout));
+  const bR=$('#btn-reload');if(bR)bR.addEventListener('click',async()=>{
+    if(!confirm('¿Actualizar la app y re-descargar todos los datos del año? Toma 30-60 segundos.'))return;
+    bR.textContent='↻ Actualizando…';bR.disabled=true;
+    try{
+      // Borra todos los cachés de datos
+      if(IDB){const tx=IDB.transaction('kv','readwrite');tx.objectStore('kv').clear();await new Promise(r=>{tx.oncomplete=r;tx.onerror=r;});}
+      // Borra cachés del Service Worker
+      if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}
+      // Fuerza hard reload sin caché
+      location.reload();
+    }catch(e){alert('Error al actualizar: '+e.message);bR.disabled=false;bR.textContent='↻ Actualizar app y datos'}
+  });
   const sv=localStorage.getItem('mr_vendor');
   if(sv&&localStorage.getItem('mr_passok')){
     STATE.vendor=sv;
