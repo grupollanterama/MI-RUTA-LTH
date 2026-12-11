@@ -205,6 +205,24 @@ input,select,textarea{font:inherit}
 .dia-sum-cell .ds-lab{font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.3px}
 .dia-sum-cell .ds-nums{font-size:13px;font-weight:800;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums}
 .dia-sum-cell .ds-pct{font-size:13px;font-weight:800;margin-top:2px}
+/* Row v2 with per-line pills */
+.d-row2{background:#fff;padding:10px;border-bottom:1px solid var(--gray-xl);cursor:pointer;border-left:4px solid transparent}
+.d-row2:last-child{border-bottom:0}
+.d-row2:active{background:#F7F9FD}
+.d-row2.hot{border-left-color:var(--red);background:#FEF2F2}
+.d-row2.warm{border-left-color:var(--amber);background:#FFFBEB}
+.d-row2.done{background:var(--green-l);border-left-color:var(--green)}
+.d-row2 .d-head-row{display:grid;grid-template-columns:1fr 95px 72px;gap:4px;align-items:center;margin-bottom:8px}
+.d-row2 .dh-c{min-width:0}
+.d-row2 .d-nm{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.d-row2 .d-sub{font-size:11px;color:var(--gray);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.d-row2 .dh-i{text-align:right;font-weight:800;font-size:13px;color:var(--ink)}
+.d-row2 .dh-a{display:flex;gap:4px;justify-content:flex-end}
+.dp-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.dp-cell{background:var(--gray-xl);border-radius:8px;padding:6px 2px;text-align:center}
+.dp-cell .dp-lab{font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase}
+.dp-cell .dp-nums{font-size:12px;font-weight:800;color:var(--ink);margin-top:2px;font-variant-numeric:tabular-nums}
+.dp-cell .dp-pct{font-size:11px;font-weight:800;margin-top:1px}
 
 /* MES CAL */
 .cal{background:#fff;margin:14px;border-radius:16px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
@@ -500,10 +518,34 @@ function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2
 function todayISO(){return isoDate(new Date())}
 function parseLatLon(v){if(v==null||v==='')return null;let s=String(v).replace(/,/g,'').replace(/[^0-9.\-]/g,'');if(!s||s==='-')return null;let n=parseFloat(s);if(isNaN(n))return null;// Divide while out-of-range (max longitud 180, max latitud 90)
 let g=0;while(Math.abs(n)>180&&g++<12)n=n/10;return n;}
-function parseDetFecha(s){if(!s)return 0;const m=String(s).match(/(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);if(!m)return 0;const d=+m[1],mo=MESES_ES_SHORT[m[2].toLowerCase()]||0;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
+function parseDetFecha(s){
+  if(!s)return 0;
+  const s0=String(s).trim();
+  // ISO YYYY-MM-DD (Apps Script convierte fechas reales a este formato)
+  let m=s0.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3]).getTime();
+  // Texto d/mmm/yy (formato "2/dic/26")
+  m=s0.match(/(\d{1,2})\/([a-z]{3})\/(\d{2,4})/i);
+  if(m){const d=+m[1];const mo=MESES_ES_SHORT[m[2].toLowerCase()]||0;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
+  // DD/MM/YYYY o DD/MM/YY
+  m=s0.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if(m){const d=+m[1];const mo=+m[2]-1;let y=+m[3];if(y<100)y=2000+y;return new Date(y,mo,d).getTime();}
+  return 0;
+}
 function showSync(msg,isErr){const c=$('#sync');const t=$('#synctxt');t.textContent=msg;c.classList.toggle('err',!!isErr);c.classList.add('show');clearTimeout(showSync._t);showSync._t=setTimeout(()=>c.classList.remove('show'),3500);}
 function daysSince(ms){if(!ms)return null;return Math.floor((Date.now()-ms)/(1000*3600*24))}
 function normCode(c){if(c==null)return '';let s=String(c).trim();if(!s)return '';if(/^\d+$/.test(s))return String(parseInt(s,10));return s.toUpperCase();}
+// Clasifica una fila del detalle a una línea de producto
+function clasifLinea(cod,clasif){
+  const c=String(cod||'').replace(/\s/g,'').toUpperCase();
+  const cl=String(clasif||'').toUpperCase();
+  if(cl.indexOf('ACUMULAD')>=0||c.startsWith('021001'))return 'acum';
+  if(cl.indexOf('MOTOBAT')>=0||c.startsWith('024001'))return 'moto';
+  if(cl.indexOf('LUBRICAN')>=0)return 'lub';
+  if(c.indexOf('031002')>=0)return 'filtro';
+  if(cl.indexOf('LLANTA')>=0||/^011/.test(c)||/^013/.test(c)||/^014/.test(c))return 'llanta';
+  return 'otros';
+}
 
 function parseCSV(str){const rows=[];let row=[],field='',inQ=false;for(let i=0;i<str.length;i++){const c=str[i];if(inQ){if(c=='"'){if(str[i+1]=='"'){field+='"';i++}else inQ=false}else field+=c;}else{if(c=='"')inQ=true;else if(c==','){row.push(field);field=''}else if(c=='\n'){row.push(field);rows.push(row);row=[];field=''}else if(c!='\r')field+=c;}}if(field||row.length){row.push(field);rows.push(row)}return rows;}
 function getCell(row,header,H){const i=H.indexOf(header);if(i<0||i>=row.length)return '';return row[i]}
@@ -770,29 +812,37 @@ function renderDia(){
     <div class="dia-sum">
       ${sums.map(s=>{const col=s.o===0?'var(--gray)':(s.p>=100?'var(--green)':(s.p>=70?'var(--amber)':'var(--red)'));const bg=s.o===0?'var(--gray-xl)':(s.p>=100?'var(--green-l)':(s.p>=70?'var(--amber-l)':'var(--red-l)'));return `<div class="dia-sum-cell" style="background:${bg}"><div class="ds-lab">${s.lab}</div><div class="ds-nums">${s.r}<span style="color:var(--gray);font-weight:600">/${s.o}</span></div><div class="ds-pct" style="color:${col}">${s.o>0?s.p+'%':'—'}</div></div>`}).join('')}
     </div></div>`;
-  // Tabla compacta
+  // Tabla con fila principal + sub-fila de líneas
   html+=`<div class="d-table">
-    <div class="d-head"><div class="dh-c">Cliente</div><div class="dh-s">Obj/Real</div><div class="dh-s">%</div><div class="dh-i">Facturado</div><div class="dh-a">Contacto</div></div>`;
+    <div class="d-head"><div class="dh-c">Cliente</div><div class="dh-i">Facturado</div><div class="dh-a">Contacto</div></div>`;
+  function pillCell(lab,o,r){
+    if(o===0&&r===0)return `<div class="dp-cell"><div class="dp-lab">${lab}</div><div class="dp-nums">—</div><div class="dp-pct">—</div></div>`;
+    const pct=o>0?Math.round(r/o*100):(r>0?100:0);
+    const col=o===0?'var(--gray)':(pct>=100?'var(--green)':(pct>=70?'var(--amber)':'var(--red)'));
+    const bg=o===0?'var(--gray-xl)':(pct>=100?'var(--green-l)':(pct>=70?'var(--amber-l)':'var(--red-l)'));
+    return `<div class="dp-cell" style="background:${bg}"><div class="dp-lab">${lab}</div><div class="dp-nums">${r}/${o}</div><div class="dp-pct" style="color:${col}">${o>0?pct+'%':'—'}</div></div>`;
+  }
   cs.forEach((c,i)=>{
     const vt=compraEsteMes(c.cod);
     const tel=c.tel?c.tel.replace(/[^0-9]/g,''):'';
     const telH=tel?`<a href="tel:${tel}" class="d-ico" title="Llamar">📞</a><a href="https://wa.me/52${tel}" class="d-ico wa" title="WhatsApp">💬</a>`:'<span class="d-noa">—</span>';
-    const objTot=c.oT+c.oF+c.oL+c.oM+c.oLL;const realTot=c.rT+c.rF+c.rL+c.rM+c.rLL;
-    const pct=objTot>0?Math.round(realTot/objTot*100):(realTot>0?100:0);
-    const pctCol=objTot===0?'var(--gray)':(pct>=100?'var(--green)':(pct>=70?'var(--amber)':'var(--red)'));
-    const rowCls=['d-row'];if(vt)rowCls.push('done');else if(c._urg===3)rowCls.push('hot');else if(c._urg===2)rowCls.push('warm');
+    const rowCls=['d-row2'];if(vt)rowCls.push('done');else if(c._urg===3)rowCls.push('hot');else if(c._urg===2)rowCls.push('warm');
     const hot=c._urg===3&&!vt?'<span class="d-fire">🔥</span>':'';
+    const mergedTag=c._merged?`<span style="display:inline-block;background:var(--blue-l);color:var(--blue);font-size:9px;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:5px">${c._merged} JUNTOS</span>`:'';
     html+=`<div class="${rowCls.join(' ')}" data-cod="${esc(c.cod)}">
-      <div class="dh-c"><div class="d-nm">${hot}${esc(c.cli)}</div><div class="d-sub">${esc(c.zona)} · ${esc(c.giro||'—')}</div></div>
-      <div class="dh-s">${objTot>0?realTot+'/'+objTot:'—'}</div>
-      <div class="dh-s" style="color:${pctCol};font-weight:800">${objTot>0?pct+'%':'—'}</div>
-      <div class="dh-i">${pesos(c.rFact)}</div>
-      <div class="dh-a">${telH}</div>
+      <div class="d-head-row">
+        <div class="dh-c"><div class="d-nm">${hot}${esc(c.cli)}${mergedTag}</div><div class="d-sub">${esc(c.zona)} · ${esc(c.giro||'—')}</div></div>
+        <div class="dh-i">${pesos(c.rFact)}</div>
+        <div class="dh-a">${telH}</div>
+      </div>
+      <div class="dp-grid">
+        ${pillCell('Acum',c.oT,c.rT)}${pillCell('Lub',c.oL,c.rL)}${pillCell('Moto',c.oM,c.rM)}${pillCell('Filtro',c.oF,c.rF)}${pillCell('Llanta',c.oLL,c.rLL)}
+      </div>
     </div>`;
   });
   html+='</div>';
   $('#hlist').innerHTML=html;
-  $$('#hlist .d-row').forEach(el=>el.addEventListener('click',(e)=>{if(e.target.closest('a'))return;openFicha(el.dataset.cod)}));
+  $$('#hlist .d-row2').forEach(el=>el.addEventListener('click',(e)=>{if(e.target.closest('a'))return;openFicha(el.dataset.cod)}));
   $$('#hlist [data-dzone]').forEach(el=>el.addEventListener('click',()=>{STATE.diaZone=el.dataset.dzone||null;renderDia()}));
 }
 
@@ -856,7 +906,18 @@ async function renderMes(){
   }
   if(STATE.detalle){
     const myCodes=new Set(Object.keys(STATE.byClient).map(k=>normCode(k)));
-    STATE.detalle.forEach(r=>{const codc=normCode(r.codcli);if(!myCodes.has(codc))return;const d=new Date(r.fechaMs);if(d.getFullYear()===Y&&d.getMonth()===M){const k=d.getDate();byDay[k]=byDay[k]||{imp:0,n:new Set()};byDay[k].imp+=r.imp;byDay[k].n.add(codc);}});
+    STATE.detalle.forEach(r=>{
+      const codc=normCode(r.codcli);if(!myCodes.has(codc))return;
+      if(!r.fechaMs)return;
+      const d=new Date(r.fechaMs);
+      if(d.getFullYear()===Y&&d.getMonth()===M){
+        const k=d.getDate();
+        byDay[k]=byDay[k]||{imp:0,n:new Set(),acum:0,lub:0,moto:0,filtro:0,llanta:0};
+        byDay[k].imp+=r.imp;byDay[k].n.add(codc);
+        const ln=clasifLinea(r.cod,r.clasif);
+        if(ln!=='otros')byDay[k][ln]+=r.cant;
+      }
+    });
   }
   const maxImp=Math.max(1,...Object.values(byDay).map(x=>x.imp));
   let html=`<h3>${MES_ES[M]} ${Y}</h3><div class="csub">Toca un día para ver qué facturaste</div><div class="cal-grid">`;
@@ -894,7 +955,19 @@ async function renderMes(){
 function openDayDetail(day,info){
   const mv=STATE.mesViewDate||new Date();const Y=mv.getFullYear(),M=mv.getMonth();
   const dt=new Date(Y,M,day);
-  const txt=info?`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())}</div><div class="badge">${pesos(info.imp)} · ${info.n.size} clientes</div>`:`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())} · sin facturación</div>`;
+  let txt=info?`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())}</div><div class="badge">${pesos(info.imp)} · ${info.n.size} clientes</div>`:`<div class="nm">${day} de ${MES_ES[M].toLowerCase()} ${Y}</div><div class="sub">${esc(DOW_ES[dt.getDay()].toLowerCase())} · sin facturación</div>`;
+  if(info){
+    const lines=[['Acum',info.acum],['Lub',info.lub],['Moto',info.moto],['Filtro',info.filtro],['Llanta',info.llanta]];
+    const hasLines=lines.some(x=>x[1]>0);
+    if(hasLines){
+      txt+='<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px">';
+      lines.forEach(([lab,n])=>{
+        const c=n>0?'var(--green)':'var(--gray)';const bg=n>0?'var(--green-l)':'var(--gray-xl)';
+        txt+=`<div style="background:${bg};border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:10px;color:var(--gray);font-weight:700;text-transform:uppercase">${lab}</div><div style="font-size:14px;font-weight:800;color:${c};margin-top:2px">${Math.round(n)} u</div></div>`;
+      });
+      txt+='</div>';
+    }
+  }
   $('#dmhead').innerHTML=txt;
   if(!info){$('#dmbody').innerHTML='<div class="empty" style="padding:30px"><div class="e-ico">💤</div><div class="e-sb">Este día no tuviste facturación</div></div>';}
   else{
@@ -1058,8 +1131,8 @@ async function getDetalleAll(onProgress){
   const useAE=(STATE.vendor==='Jose L.'||STATE.vendor==='Celene S.');
   const useLL=(STATE.vendor!=='Jose L.');
   const sources=[];
-  if(useLL)sources.push(['getDetalle','det_ll_v2','Llanterama']);
-  if(useAE)sources.push(['getDetalleAE','det_ae_v2','Autoeléctrica']);
+  if(useLL)sources.push(['getDetalle','det_ll_v3','Llanterama']);
+  if(useAE)sources.push(['getDetalleAE','det_ae_v3','Autoeléctrica']);
   DETA_PROMISE=(async()=>{
     const all=[];
     for(let i=0;i<sources.length;i++){
