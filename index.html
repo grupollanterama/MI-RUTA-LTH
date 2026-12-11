@@ -200,6 +200,11 @@ input,select,textarea{font:inherit}
 .d-row .d-ico.wa{background:#D1FAE5}
 .d-row .d-noa{color:var(--gray);font-size:11px}
 .d-row .d-fire{margin-right:3px}
+.dia-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.dia-sum-cell{border-radius:10px;padding:8px 4px;text-align:center}
+.dia-sum-cell .ds-lab{font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.3px}
+.dia-sum-cell .ds-nums{font-size:13px;font-weight:800;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums}
+.dia-sum-cell .ds-pct{font-size:13px;font-weight:800;margin-top:2px}
 
 /* MES CAL */
 .cal{background:#fff;margin:14px;border-radius:16px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
@@ -400,7 +405,7 @@ input,select,textarea{font:inherit}
 
 <div id="dia" class="view">
   <div class="topbar"><button class="back" data-back>‹</button><div><div class="title">Mi Día</div><div class="vend" id="dv">—</div></div><button class="logout">⋯</button></div>
-  <div class="weekbar"><button id="wk-prev">‹</button><b id="wk-lbl">Semana</b><button id="wk-next">›</button></div>
+  <div class="weekbar"><button id="wk-mprev" title="Mes anterior">‹‹</button><button id="wk-prev" title="Semana anterior">‹</button><b id="wk-lbl">Semana</b><button id="wk-next" title="Semana siguiente">›</button><button id="wk-mnext" title="Mes siguiente">››</button></div>
   <div class="week" id="week"></div>
   <div class="dia-head">
     <div class="day" id="hdow">—</div>
@@ -721,7 +726,7 @@ function renderDia(){
   $('#dv').textContent=STATE.vendor;
   if(!STATE.selectedDate)STATE.selectedDate=new Date();
   const sel=STATE.selectedDate;const wkStart=startOfWeek(sel);const wkEnd=new Date(wkStart);wkEnd.setDate(wkEnd.getDate()+5);
-  $('#wk-lbl').textContent=`${wkStart.getDate()} ${MES_ES[wkStart.getMonth()].slice(0,3)} – ${wkEnd.getDate()} ${MES_ES[wkEnd.getMonth()].slice(0,3)}`;
+  $('#wk-lbl').textContent=`${MES_ES[sel.getMonth()]} ${sel.getFullYear()} · ${wkStart.getDate()}–${wkEnd.getDate()}`;
   let wk='';const today=new Date();today.setHours(0,0,0,0);
   for(let i=0;i<6;i++){
     const d=new Date(wkStart);d.setDate(d.getDate()+i);
@@ -758,6 +763,13 @@ function renderDia(){
   }).join('');
   const clearBtn=STATE.diaZone?`<button data-dzone="" style="display:inline-block;background:var(--gray-xl);color:var(--gray);border:0;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;margin-right:6px;margin-bottom:6px;cursor:pointer">✕ Quitar filtro</button>`:'';
   let html=`<div style="padding:4px 14px 10px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Zonas de reparto · toca para filtrar</div>${zoneChips}${clearBtn}</div>`;
+  // Resumen de objetivos/reales por línea de los clientes visibles
+  const LN=[['Acum','oT','rT'],['Lub','oL','rL'],['Moto','oM','rM'],['Filtro','oF','rF'],['Llanta','oLL','rLL']];
+  const sums=LN.map(([lab,ok,rk])=>{const o=cs.reduce((s,c)=>s+c[ok],0);const r=cs.reduce((s,c)=>s+c[rk],0);const p=o>0?Math.round(r/o*100):(r>0?100:0);return {lab,o:Math.round(o),r:Math.round(r),p}});
+  html+=`<div style="margin:0 12px 12px"><div style="font-size:11px;color:var(--gray);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;padding:0 4px">Totales del día · ${cs.length} ${cs.length===1?'cliente':'clientes'}</div>
+    <div class="dia-sum">
+      ${sums.map(s=>{const col=s.o===0?'var(--gray)':(s.p>=100?'var(--green)':(s.p>=70?'var(--amber)':'var(--red)'));const bg=s.o===0?'var(--gray-xl)':(s.p>=100?'var(--green-l)':(s.p>=70?'var(--amber-l)':'var(--red-l)'));return `<div class="dia-sum-cell" style="background:${bg}"><div class="ds-lab">${s.lab}</div><div class="ds-nums">${s.r}<span style="color:var(--gray);font-weight:600">/${s.o}</span></div><div class="ds-pct" style="color:${col}">${s.o>0?s.p+'%':'—'}</div></div>`}).join('')}
+    </div></div>`;
   // Tabla compacta
   html+=`<div class="d-table">
     <div class="d-head"><div class="dh-c">Cliente</div><div class="dh-s">Obj/Real</div><div class="dh-s">%</div><div class="dh-i">Facturado</div><div class="dh-a">Contacto</div></div>`;
@@ -1054,14 +1066,14 @@ async function getDetalleAll(onProgress){
       const [action,ckey,label]=sources[i];
       const c=await cacheGet(ckey);
       if(c&&Date.now()-c.ts<24*3600*1000){
-        all.push(...c.rows);
+        for(const r of c.rows)all.push(r);
         emitDetProgress({src:label,pct:100,phase:`${label} desde memoria`,totalSrc:sources.length,srcIdx:i+1});
       } else {
         const rows=await fetchDetallePaged(action,(p)=>{
           emitDetProgress({src:label,pct:p.pct,phase:`Descargando ${label}`,totalSrc:sources.length,srcIdx:i+1,loaded:p.loaded,total:p.total});
         });
         await cacheSet(ckey,{rows,ts:Date.now()});
-        all.push(...rows);
+        for(const r of rows)all.push(r);
       }
     }
     STATE.detalle=all;
@@ -1217,6 +1229,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#daymod').addEventListener('click',(e)=>{if(e.target.id==='daymod')$('#daymod').classList.add('hidden')});
   $('#wk-prev').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()-7);renderDia()});
   $('#wk-next').addEventListener('click',()=>{STATE.selectedDate.setDate(STATE.selectedDate.getDate()+7);renderDia()});
+  $('#wk-mprev').addEventListener('click',()=>{STATE.selectedDate.setMonth(STATE.selectedDate.getMonth()-1);renderDia()});
+  $('#wk-mnext').addEventListener('click',()=>{STATE.selectedDate.setMonth(STATE.selectedDate.getMonth()+1);renderDia()});
   $$('[data-dfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.diaFilter=c.dataset.dfilt;$$('[data-dfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderDia()}));
   $$('[data-pfilt]').forEach(c=>c.addEventListener('click',()=>{STATE.prospFilter=c.dataset.pfilt;$$('[data-pfilt]').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderProspectos()}));
   $('#mn-prev').addEventListener('click',()=>{if(!STATE.mesViewDate)STATE.mesViewDate=new Date();STATE.mesViewDate.setMonth(STATE.mesViewDate.getMonth()-1);renderMes()});
